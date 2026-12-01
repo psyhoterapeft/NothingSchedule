@@ -1,0 +1,26 @@
+# Local build outputs and IDE state
+.gradle/
+.kotlin/
+.idea/
+.serena/
+**/build/
+local.properties
+*.iml
+*.apk
+*.aab
+*.log
+# Private signing and credentials
+.signing/
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.dpapi
+.env
+.env.*
+# Local migration archives and screenshots
+.migration-backup/
+widget-check.png
+official-bells-2026.pdf

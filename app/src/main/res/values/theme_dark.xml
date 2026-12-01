@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources><color name="dark_bg">#22262C</color>
+<color name="dark_app">#181B20</color>
+<color name="dark_panel">#2D333B</color>
+<color name="dark_chip">#343C45</color>
+<color name="dark_text">#F1F4F8</color>
+<color name="dark_muted">#B8C2CE</color>
+<color name="dark_accent">#9AC5FF</color>
+<color name="dark_active">#293F59</color>
+<color name="dark_line">#46505D</color></resources>

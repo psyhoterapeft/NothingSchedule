@@ -1,0 +1,11 @@
+<resources>
+    <color name="expressive_bg">#252032</color>
+    <color name="expressive_app">#171320</color>
+    <color name="expressive_panel">#35294A</color>
+    <color name="expressive_chip">#403455</color>
+    <color name="expressive_text">#F1E8FA</color>
+    <color name="expressive_muted">#CAC0D5</color>
+    <color name="expressive_accent">#D8BCFD</color>
+    <color name="expressive_active">#4B3965</color>
+    <color name="expressive_line">#594E66</color>
+</resources>

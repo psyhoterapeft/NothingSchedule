@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Расписание АКТ</string>
+    <string name="widget_compact">Расписание АКТ · 2×2</string>
+    <string name="widget_wide">Расписание АКТ · 4×2</string>
+    <string name="widget_full">Расписание АКТ · 4×4</string>
+    <string name="widget_compact_description">Текущая или ближайшая пара</string>
+    <string name="widget_wide_description">Текущая и следующая пара</string>
+    <string name="widget_full_description">Расписание занятий на сегодня</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources><color name="light_bg">#FFFFFF</color>
+<color name="light_app">#F3F4F6</color>
+<color name="light_panel">#F1F3F5</color>
+<color name="light_chip">#E8EDF2</color>
+<color name="light_text">#18212C</color>
+<color name="light_muted">#52616F</color>
+<color name="light_accent">#175AB5</color>
+<color name="light_active">#DFEBFF</color>
+<color name="light_line">#D5DCE4</color></resources>

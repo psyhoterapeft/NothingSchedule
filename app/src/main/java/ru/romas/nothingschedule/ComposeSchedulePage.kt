@@ -1,0 +1,196 @@
+package ru.romas.nothingschedule
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.Image
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import java.time.Instant
+import java.time.LocalDate
+
+@Composable
+internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
+    val r=state.request
+    val theme=LocalScheduleTheme.current
+    val data=state.schedule
+    val group=r.group ?: return
+    var detail by remember(r.group.key(),r.tab,r.weekOffset,r.weekDay) { mutableStateOf<Schedule.Lesson?>(null) }
+    var detailDate by remember { mutableStateOf<LocalDate?>(null) }
+    var detailGap by remember { mutableIntStateOf(0) }
+    fun open(lesson: Schedule.Lesson,date: LocalDate,gap: Int) { detail=lesson; detailDate=date; detailGap=gap }
+    ScheduleText(group.label() + if (r.tab!=2 && data!=null) " · "+data.selected.format(Schedule.DATE) else "",12,muted=true,numeric=true)
+    if (r.temporary) ScheduleAction("Вернуться к своей группе",modifier=Modifier.fillMaxWidth()) { activity.showGroup(null,false) }
+    ScheduleText(listOf("Сегодня","Завтра","Неделя")[r.tab.coerceIn(0,2)],if(theme.index==2)40 else 47,true)
+    Spacer(Modifier.height(9.dp))
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+        listOf("Сегодня","Завтра","Неделя").forEachIndexed { index,name ->
+            ScheduleAction(name,r.tab==index,Modifier.weight(1f)) { activity.setDay(index) }
+        }
+    }
+    Spacer(Modifier.height(17.dp))
+    if (data==null) {
+        ScheduleCard(Modifier.fillMaxWidth()) { ScheduleText("Загружаем расписание…",21,true) }
+        return
+    }
+    val day=data.day
+    if(r.tab==2) {
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            ScheduleAction("‹",modifier=Modifier.width(48.dp)) { activity.moveWeek(-1) }
+            ScheduleText(data.monday.format(Schedule.DATE)+" – "+data.monday.plusDays(6).format(Schedule.DATE),14,
+                numeric=true,modifier=Modifier.weight(1f),align=TextAlign.Center)
+            if(r.weekOffset<52) ScheduleAction("›",modifier=Modifier.width(48.dp)) { activity.moveWeek(1) }
+            else Spacer(Modifier.width(48.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+            for(i in 0..6) {
+                val date=data.monday.plusDays(i.toLong())
+                ScheduleAction(Schedule.SHORT_DAYS[i]+"\n"+date.dayOfMonth,date==data.selected,Modifier.weight(1f).heightIn(min=56.dp)) {
+                    activity.setWeekDay(date)
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+    val message=when {
+        r.refreshing -> if(day.available()) "Обновляем расписание…" else "Загружаем расписание…"
+        data.offline -> if(day.available()) "Офлайн · показано сохранённое расписание" else "Связь с расписанием недоступна"
+        data.stale -> "Данные старше суток"
+        else -> ""
+    }
+    if(message.isNotEmpty()) { ScheduleText(message,12,accent=true); Spacer(Modifier.height(8.dp)) }
+    if(!day.available()) {
+        ScheduleCard(Modifier.fillMaxWidth()) {
+            ScheduleText(if(data.offline && !r.refreshing) "Расписание недоступно" else if(r.refreshing) "Загрузка…" else "Нет данных на эту неделю",24,true)
+            ScheduleText(if(data.selected.isAfter(data.today)) "Расписание появится, когда его опубликует колледж." else
+                "Чтобы загрузить актуальные данные, нажмите кнопку обновления.",14,muted=true)
+        }
+        return
+    }
+    if(r.tab==0) {
+        val main=day.primary()
+        val upcoming=if(main==null)day.upcoming()else null
+        ScheduleCard(Modifier.fillMaxWidth(),onClick=when {
+            main!=null -> ({ open(main,day.date,day.breakBefore(main)) })
+            upcoming!=null -> ({ open(upcoming,day.dateOf(upcoming),0) })
+            else -> null
+        }) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                ScheduleText(if(day.current.size>1) "Идут занятия · "+day.current.size else day.status(),12,accent=true,numeric=true,modifier=Modifier.weight(1f))
+                if(theme.index==0) {
+                    val time=day.now.format(Schedule.TIME)
+                    val bitmap=remember(time,theme.text){ ThemeCatalog.clock(time,theme.text).asImageBitmap() }
+                    Image(bitmap,"Московское время $time",Modifier.width(57.dp).height(17.dp))
+                } else ScheduleText(group.name,12,muted=true)
+            }
+            Spacer(Modifier.height(9.dp))
+            if(main==null) {
+                ScheduleText(day.status(),24,true)
+                if(upcoming!=null) {
+                    val nextDate=day.dateOf(upcoming)
+                    Spacer(Modifier.height(5.dp))
+                    ScheduleText("Далее · "+Schedule.capital(nextDate.format(Schedule.WEEKDAY))+", "+upcoming.timeRange()+"\n"+upcoming.subject,15,muted=true)
+                }
+            } else {
+                val timeSize=if(theme.isGlass())38 else if(theme.index==2||theme.index==3)24 else 34
+                val timeFirst=theme.index==0||theme.index==4||theme.isGlass()
+                if(timeFirst) ScheduleText(main.timeRange(),timeSize,numeric=true)
+                ScheduleText(main.subject,if(theme.index==2)22 else 25,true)
+                if(!timeFirst) ScheduleText(main.timeRange(),timeSize,numeric=true)
+                if(main.meta().isNotEmpty()) ScheduleText(main.meta(),14,muted=true)
+                Spacer(Modifier.height(7.dp))
+                ScheduleText(day.countdown(),13,accent=true,numeric=true)
+                if(day.current.isNotEmpty()) {
+                    Spacer(Modifier.height(5.dp))
+                    LinearProgressIndicator(progress={day.progress().coerceIn(0,100)/100f},
+                        modifier=Modifier.fillMaxWidth(),color=theme.accent.composeColor(),trackColor=theme.line.composeColor())
+                }
+                val next=day.following()
+                if(next!=null && day.dateOf(next)==day.date) {
+                    Spacer(Modifier.height(9.dp))
+                    HorizontalDivider(color=theme.line.composeColor())
+                    Spacer(Modifier.height(6.dp))
+                    ScheduleText("Далее · "+next.startTime()+" · "+next.subject,13,muted=true)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth().padding(10.dp),horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f)) {
+                ScheduleText("Осталось",12,muted=true,numeric=true)
+                ScheduleText("${day.remaining} ${lessonCount(day.remaining)}",17,numeric=true)
+            }
+            Column(Modifier.weight(1f)) {
+                ScheduleText("Конец занятий",12,muted=true,numeric=true)
+                ScheduleText(day.endTime(),17,numeric=true)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+    } else if(day.lessons.isEmpty()) {
+        ScheduleCard(Modifier.fillMaxWidth()) {
+            ScheduleText("День без занятий",24,true)
+            ScheduleText(Schedule.capital(data.selected.format(Schedule.WEEKDAY))+", "+data.selected.format(Schedule.DATE),14,muted=true)
+        }
+    }
+    if(day.lessons.isNotEmpty()) {
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            ScheduleText(if(r.tab==0)"Пары сегодня" else Schedule.capital(data.selected.format(Schedule.WEEKDAY)),23,true,modifier=Modifier.weight(1f))
+            ScheduleText("${day.lessons.size} ${lessonCount(day.lessons.size)}",12,muted=true,numeric=true)
+        }
+        Spacer(Modifier.height(10.dp))
+        for((i,lesson) in day.lessons.withIndex()) {
+            if(i>0) Spacer(Modifier.height(7.dp))
+            val gap=if(i==0||day.lessons[i-1].start==lesson.start)0 else day.breakBefore(lesson)
+            if(gap>0) ScheduleText("Перемена · $gap мин",11,muted=true,numeric=true,modifier=Modifier.padding(start=14.dp,bottom=5.dp))
+            val current=lesson in day.current
+            val next=lesson in day.next
+            val past=day.past(lesson)
+            Surface(onClick={open(lesson,day.date,day.breakBefore(lesson))},modifier=Modifier.fillMaxWidth(),
+                color=(if(current||next)theme.active else theme.bg).composeColor(),shape=RoundedCornerShape((theme.corner-3).coerceAtLeast(0f).dp)) {
+                Row(Modifier.padding(12.dp),verticalAlignment=Alignment.Top) {
+                    Column(Modifier.width(76.dp)) {
+                        ScheduleText(lesson.startTime(),16,muted=past,numeric=true)
+                        ScheduleText(if(lesson.end<0)"—"else Schedule.formatTime(lesson.end),11,muted=true,numeric=true)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        ScheduleText(lesson.subject,16,true,muted=past)
+                        if(lesson.meta().isNotEmpty()) ScheduleText(lesson.meta(),12,muted=true)
+                        val status=when {current->"Сейчас";next->"Следующая";past->"Прошла";else->""}
+                        if(status.isNotEmpty()) ScheduleText(status,11,muted=past,accent=current||next,numeric=true)
+                    }
+                    ScheduleText("›",21,muted=true)
+                }
+            }
+        }
+    }
+    data.week?.let {
+        Spacer(Modifier.height(15.dp))
+        ScheduleText("Обновлено в "+Instant.ofEpochMilli(it.updatedAt).atZone(Schedule.ZONE).format(Schedule.TIME)+" · МСК",
+            11,muted=true,numeric=true,modifier=Modifier.fillMaxWidth(),align=TextAlign.Center)
+    }
+    detail?.let { lesson ->
+        AlertDialog(onDismissRequest={detail=null},confirmButton={TextButton(onClick={detail=null}){Text("Закрыть")}},
+            title={ScheduleText(lesson.subject,24,true)},text={
+                Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    detailDate?.let { ScheduleText(Schedule.capital(it.format(Schedule.WEEKDAY))+" · "+it.format(Schedule.DATE),12,accent=true) }
+                    ScheduleText(lesson.timeRange(),23,numeric=true)
+                    if(lesson.type.isNotEmpty()) ScheduleText(lesson.type,15,muted=true)
+                    if(lesson.room.isNotEmpty()) DetailLine("Кабинет",lesson.room)
+                    if(lesson.teacher.isNotEmpty()) DetailLine("Преподаватель",lesson.teacher)
+                    if(lesson.timed()) DetailLine("Продолжительность",Schedule.duration((lesson.end-lesson.start).toLong()))
+                    if(detailGap>0) DetailLine("Перемена до пары",Schedule.duration(detailGap.toLong()))
+                }
+            })
+    }
+}
+@Composable private fun DetailLine(label:String,value:String) {
+    Column { ScheduleText(label,12,muted=true); ScheduleText(value,16) }
+}
+private fun lessonCount(count:Int)=if(count==1)"пара"else if(count in 2..4)"пары"else"пар"

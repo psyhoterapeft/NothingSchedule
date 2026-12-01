@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_wide_description" android:initialLayout="@layout/nothing_wide" android:previewLayout="@layout/nothing_wide"
+    android:configure="ru.romas.nothingschedule.WidgetConfigActivity" android:widgetFeatures="reconfigurable|configuration_optional"
+    android:minWidth="242dp" android:minHeight="112dp"
+    android:minResizeWidth="205dp" android:minResizeHeight="108dp"
+    android:targetCellWidth="4" android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical" android:updatePeriodMillis="0" android:widgetCategory="home_screen"/>

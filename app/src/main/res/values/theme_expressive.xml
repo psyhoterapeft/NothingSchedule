@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources><color name="expressive_bg">#F1ECFA</color>
+<color name="expressive_app">#FBF8FF</color>
+<color name="expressive_panel">#E3DAF4</color>
+<color name="expressive_chip">#D3C3F0</color>
+<color name="expressive_text">#231A32</color>
+<color name="expressive_muted">#554A64</color>
+<color name="expressive_accent">#62429A</color>
+<color name="expressive_active">#DED0FA</color>
+<color name="expressive_line">#C5B9DA</color></resources>

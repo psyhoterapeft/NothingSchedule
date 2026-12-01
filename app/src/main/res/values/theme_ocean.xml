@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources><color name="ocean_bg">#122D35</color>
+<color name="ocean_app">#0D2229</color>
+<color name="ocean_panel">#1B3C45</color>
+<color name="ocean_chip">#244A53</color>
+<color name="ocean_text">#ECFBFA</color>
+<color name="ocean_muted">#AED3D4</color>
+<color name="ocean_accent">#70E5CD</color>
+<color name="ocean_active">#24534F</color>
+<color name="ocean_line">#3A626A</color></resources>

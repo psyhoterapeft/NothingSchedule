@@ -1,0 +1,81 @@
+name: Android release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Validate release version
+        shell: bash
+        run: |
+          version=$(sed -n "s/.*versionName '\\([^']*\\)'.*/\\1/p" app/build.gradle)
+          test "v$version" = "$GITHUB_REF_NAME"
+          test "$(cat LICENSE)" = "$(cat app/src/main/assets/LICENSE)"
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Test
+        run: bash gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug
+      - name: Build and verify signed APK
+        shell: bash
+        env:
+          SIGNING_KEY_BASE64: ${{ secrets.ANDROID_SIGNING_KEY_BASE64 }}
+          NOTHING_SCHEDULE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$SIGNING_KEY_BASE64" && test -n "$NOTHING_SCHEDULE_KEYSTORE_PASSWORD"
+          export NOTHING_SCHEDULE_KEYSTORE="$RUNNER_TEMP/nothing-schedule.p12"
+          umask 077
+          trap 'rm -f "$NOTHING_SCHEDULE_KEYSTORE"' EXIT
+          printf '%s' "$SIGNING_KEY_BASE64" | base64 --decode > "$NOTHING_SCHEDULE_KEYSTORE"
+          bash gradlew --no-daemon :app:assembleRelease
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/NothingSchedule-${GITHUB_REF_NAME#v}.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "dist/NothingSchedule-${GITHUB_REF_NAME#v}.apk"
+          cp LICENSE NOTICE dist/
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-release
+          path: dist/
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-release
+          path: dist
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; preserving published assets."
+            exit 0
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "Расписание АКТ $GITHUB_REF_NAME" --generate-notes

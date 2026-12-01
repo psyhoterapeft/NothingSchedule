@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="glass_app">#E1E9FD</color>
+    <color name="glass_bg">#B9F7FAFF</color>
+    <color name="glass_panel">#AAF7FAFF</color>
+    <color name="glass_chip">#B6F9FCFF</color>
+    <color name="glass_text">#17243D</color>
+    <color name="glass_muted">#425475</color>
+    <color name="glass_accent">#254CB1</color>
+    <color name="glass_active">#C8CEDFFF</color>
+    <color name="glass_line">#95FFFFFF</color>
+    <color name="glass_rim">#F6FFFFFF</color>
+    <color name="glass_shadow">#8FC1D5FF</color>
+    <color name="glass_canvas_top">#EFF6FF</color>
+    <color name="glass_canvas_bottom">#CAC9F1</color>
+    <color name="glass_glow_blue">#9A85CDFB</color>
+    <color name="glass_glow_violet">#767E83F3</color>
+    <color name="glass_widget_top">#EDF5FBFF</color>
+    <color name="glass_widget_bottom">#E0CDD7F5</color>
+    <color name="glass_clock_top">#A8FFFFFF</color>
+    <color name="glass_clock_bottom">#63C4D7FF</color>
+</resources>
