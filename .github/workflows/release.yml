@@ -13,8 +13,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  preflight:
     if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.check.outputs.publish }}
+    steps:
+      - name: Check whether release already exists
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "Existing signed release will be preserved."
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+  build:
+    needs: preflight
+    if: needs.preflight.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -31,6 +49,7 @@ jobs:
           version=$(sed -n "s/.*versionName '\\([^']*\\)'.*/\\1/p" app/build.gradle)
           test "v$version" = "$GITHUB_REF_NAME"
           test "$(cat LICENSE)" = "$(cat app/src/main/assets/LICENSE)"
+      - uses: android-actions/setup-android@v3
       - name: Install Android SDK
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - name: Test
