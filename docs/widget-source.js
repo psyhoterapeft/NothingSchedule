@@ -23,9 +23,9 @@ else{
  const state=C.state(rows,now),p=state.primary,family=config.widgetFamily||'medium';
  const label=day=>new Intl.DateTimeFormat('ru-RU',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(day+'T12:00:00Z'));
  line(w,p?(state.active.length?'ИДЁТ ПАРА':'СЛЕДУЮЩАЯ ПАРА'):'НЕТ БЛИЖАЙШИХ ПАР',10,'#aaa');
- if(p){w.addSpacer(3);line(w,p.subject,family==='small'?17:20,'#fff',true);line(w,label(p.date)+' · '+p.start+'–'+p.end,11,'#aaa');if(p.room)line(w,'Каб. '+p.room,11,'#aaa');const mins=Math.max(0,Math.ceil((state.target-+now)/60000));line(w,(state.active.length?'До конца ':'До начала ')+(mins>=60?Math.floor(mins/60)+' ч ':'')+mins%60+' мин',12,'#ff525b',true)}
- if(family!=='small'&&state.active.length&&state.next){w.addSpacer(6);line(w,'Далее: '+state.next.subject+' · '+state.next.start,12,'#ddd')}
- if(family==='large'){w.addSpacer(9);line(w,label(state.displayDay).toUpperCase(),11,'#aaa',true);for(const r of state.lessons.slice(0,6)){w.addSpacer(3);line(w,(r.start||'—')+'  '+r.subject+(r.room?' · '+r.room:''),12,state.active.includes(r)?'#ff525b':'#eee')}}
+ if(p){w.addSpacer(3);line(w,C.subjectName(p.subject,family==='small'),family==='small'?17:20,'#fff',true);line(w,label(p.date)+' · '+p.start+'–'+p.end,11,'#aaa');if(p.room)line(w,'Каб. '+p.room,11,'#aaa');const mins=Math.max(0,Math.ceil((state.target-+now)/60000));line(w,(state.active.length?'До конца ':'До начала ')+(mins>=60?Math.floor(mins/60)+' ч ':'')+mins%60+' мин',12,'#ff525b',true)}
+ if(family!=='small'&&state.active.length&&state.next){w.addSpacer(6);line(w,'Далее: '+C.subjectName(state.next.subject,true)+' · '+state.next.start,12,'#ddd')}
+ if(family==='large'){w.addSpacer(9);line(w,label(state.displayDay).toUpperCase(),11,'#aaa',true);for(const r of state.lessons.slice(0,6)){w.addSpacer(3);line(w,(r.start||'—')+'  '+C.subjectName(r.subject,true)+(r.room?' · '+r.room:''),12,state.active.includes(r)?'#ff525b':'#eee')}}
  w.addSpacer();line(w,offline?'Кэш / возможны изменения':'Обновлено '+now.toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'})+' МСК',9,'#888');
  w.refreshAfterDate=new Date(Math.max(+now+60000,Math.min(+now+15*60000,state.target||Infinity)));
 }

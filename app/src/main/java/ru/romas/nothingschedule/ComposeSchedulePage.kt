@@ -96,13 +96,13 @@ internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
                 if(upcoming!=null) {
                     val nextDate=day.dateOf(upcoming)
                     Spacer(Modifier.height(5.dp))
-                    ScheduleText("Далее · "+Schedule.capital(nextDate.format(Schedule.WEEKDAY))+", "+upcoming.timeRange()+"\n"+upcoming.subject,15,muted=true)
+                    ScheduleText("Далее · "+Schedule.capital(nextDate.format(Schedule.WEEKDAY))+", "+upcoming.timeRange()+"\n"+SubjectNames.display(upcoming.subject),15,muted=true)
                 }
             } else {
                 val timeSize=if(theme.isGlass())38 else if(theme.index==2||theme.index==3)24 else 34
                 val timeFirst=theme.index==0||theme.index==4||theme.isGlass()
                 if(timeFirst) ScheduleText(main.timeRange(),timeSize,numeric=true)
-                ScheduleText(main.subject,if(theme.index==2)22 else 25,true)
+                ScheduleText(SubjectNames.display(main.subject),if(theme.index==2)22 else 25,true)
                 if(!timeFirst) ScheduleText(main.timeRange(),timeSize,numeric=true)
                 if(main.meta().isNotEmpty()) ScheduleText(main.meta(),14,muted=true)
                 Spacer(Modifier.height(7.dp))
@@ -117,7 +117,7 @@ internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
                     Spacer(Modifier.height(9.dp))
                     HorizontalDivider(color=theme.line.composeColor())
                     Spacer(Modifier.height(6.dp))
-                    ScheduleText("Далее · "+next.startTime()+" · "+next.subject,13,muted=true)
+                    ScheduleText("Далее · "+next.startTime()+" · "+SubjectNames.display(next.subject,true),13,muted=true)
                 }
             }
         }
@@ -160,7 +160,7 @@ internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
                         ScheduleText(if(lesson.end<0)"—"else Schedule.formatTime(lesson.end),11,muted=true,numeric=true)
                     }
                     Column(Modifier.weight(1f)) {
-                        ScheduleText(lesson.subject,16,true,muted=past)
+                        ScheduleText(SubjectNames.display(lesson.subject),16,true,muted=past)
                         if(lesson.meta().isNotEmpty()) ScheduleText(lesson.meta(),12,muted=true)
                         val status=when {current->"Сейчас";next->"Следующая";past->"Прошла";else->""}
                         if(status.isNotEmpty()) ScheduleText(status,11,muted=past,accent=current||next,numeric=true)

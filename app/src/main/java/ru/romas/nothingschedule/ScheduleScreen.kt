@@ -148,13 +148,13 @@ class ScheduleScreen(private val activity: MainActivity, private val ui: ScreenU
                 val nextDate = day.dateOf(upcoming)
                 ui.gap(card,5)
                 card.addView(ui.text("Далее · " + Schedule.capital(nextDate.format(Schedule.WEEKDAY)) + ", " +
-                    upcoming.timeRange() + "\n" + upcoming.subject,15,theme.muted,null))
+                    upcoming.timeRange() + "\n" + SubjectNames.display(upcoming.subject),15,theme.muted,null))
                 card.setOnClickListener { detail(upcoming,nextDate,0) }
             }
         } else {
             val timeSize = if (theme.isGlass()) 38 else if (theme.index == 2 || theme.index == 3) 24 else 34
             val time = ui.text(main.timeRange(),timeSize,theme.text,theme.numeric)
-            val subject = ui.title(main.subject,if (theme.index == 2) 22 else 25)
+            val subject = ui.title(SubjectNames.display(main.subject),if (theme.index == 2) 22 else 25)
             val timeFirst = theme.index == 0 || theme.index == 4 || theme.isGlass()
             card.addView(if (timeFirst) time else subject)
             ui.gap(card,if (theme.index == 2) 2 else 5)
@@ -178,7 +178,7 @@ class ScheduleScreen(private val activity: MainActivity, private val ui: ScreenU
             val following = day.following()
             if (following != null && day.dateOf(following) == day.date) {
                 ui.gap(card,9); ui.rule(card); ui.gap(card,6)
-                card.addView(ui.text("Далее · " + following.startTime() + " · " + following.subject,13,theme.muted,null))
+                card.addView(ui.text("Далее · " + following.startTime() + " · " + SubjectNames.display(following.subject,true),13,theme.muted,null))
             }
         }
         content.addView(card)
@@ -225,7 +225,7 @@ class ScheduleScreen(private val activity: MainActivity, private val ui: ScreenU
         val timeParams = LinearLayout.LayoutParams(ui.dp(if (theme.index == 1) 76 else 66),-2).apply { marginEnd = ui.dp(9) }
         row.addView(block,timeParams)
         val words = ui.column()
-        words.addView(ui.text(lesson.subject,16,if (past) theme.muted else theme.text,theme.headline))
+        words.addView(ui.text(SubjectNames.display(lesson.subject),16,if (past) theme.muted else theme.text,theme.headline))
         if (lesson.meta().isNotEmpty()) words.addView(ui.text(lesson.meta(),12,theme.muted,null))
         val state = when { current -> "Сейчас"; next -> "Следующая"; past -> "Прошла"; else -> "" }
         if (state.isNotEmpty()) words.addView(ui.label(state,if (current || next) theme.accent else theme.muted))

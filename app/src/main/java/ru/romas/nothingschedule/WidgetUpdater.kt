@@ -103,7 +103,8 @@ object WidgetUpdater {
         val stale = !preview && ScheduleRepository.stale(day.week)
         val primary = day.primary()
         val upcoming = if (primary == null) day.upcoming() else null
-        var subject = primary?.subject ?: upcoming?.subject ?: day.status()
+        val originalSubject = primary?.subject ?: upcoming?.subject
+        var subject = originalSubject?.let { SubjectNames.display(it, compact || tight) } ?: day.status()
         val groupName = if (group != null) group.name + if (group.subgroup.isEmpty()) "" else "/" + group.subgroup
             else if (preview) "Пример" else ""
         var status = day.status()
@@ -126,6 +127,7 @@ object WidgetUpdater {
         if (size != Size.FULL && groupName.isNotEmpty() && !status.contains(groupName)) status = "$groupName · $status"
         views.setTextViewText(R.id.widget_status,if (theme.index == 0) status.uppercase(Schedule.RU) else status)
         views.setTextViewText(R.id.widget_subject,subject)
+        views.setContentDescription(R.id.widget_subject, originalSubject ?: subject)
         applySizing(context,views,size,width,height,theme,subject)
         val display = primary ?: upcoming
         text(views,R.id.widget_time,display?.timeRange().orEmpty())
@@ -148,7 +150,7 @@ object WidgetUpdater {
             val following = if (primary == null || !showDetails) null else day.following()
             val followingText = if (following == null) "" else "Далее  " +
                 (if (day.dateOf(following) == day.date) "" else Schedule.SHORT_DAYS[following.day - 1] + " ") +
-                following.startTime() + "  ·  " + following.subject
+                following.startTime() + "  ·  " + SubjectNames.display(following.subject, true)
             val updatedText = if (offline) (if (day.available()) "Офлайн · из кэша" else "") else if (stale) "Данные старше суток" else ""
             text(views,R.id.widget_following,followingText)
             if (size == Size.WIDE && followingText.isNotEmpty() && updatedText.isNotEmpty()) {
@@ -213,7 +215,8 @@ object WidgetUpdater {
         for (lesson in day.lessons.take(count)) {
             val row = RemoteViews(context.packageName,theme.res("layout","widget_row"))
             row.setTextViewText(R.id.widget_row_time,lesson.timeRange())
-            row.setTextViewText(R.id.widget_row_subject,lesson.subject)
+            row.setTextViewText(R.id.widget_row_subject,SubjectNames.display(lesson.subject, true))
+            row.setContentDescription(R.id.widget_row_subject,lesson.subject)
             row.setTextViewTextSize(R.id.widget_row_time,TypedValue.COMPLEX_UNIT_SP,11f * rowScale)
             row.setTextViewTextSize(R.id.widget_row_subject,TypedValue.COMPLEX_UNIT_SP,14f * rowScale)
             row.setTextViewTextSize(R.id.widget_row_meta,TypedValue.COMPLEX_UNIT_SP,10f * rowScale)
