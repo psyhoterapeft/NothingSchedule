@@ -166,7 +166,7 @@ object WidgetUpdater {
         if (size == Size.FULL) bindRows(context,views,theme,day,width,height)
         return views
     }
-    // One responsive typography policy shared by all six widget themes.
+    // One responsive typography policy shared by all widget themes.
     private fun applySizing(context: Context, views: RemoteViews, size: Size, width: Int, height: Int, theme: ThemeCatalog.Theme, subject: String) {
         val compact = size == Size.COMPACT
         val wide = size == Size.WIDE

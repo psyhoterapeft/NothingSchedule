@@ -207,9 +207,9 @@ class ScheduleScreen(private val activity: MainActivity, private val ui: ScreenU
         val row = ui.row()
         row.gravity = Gravity.TOP
         ui.pad(row,12,9,10,9)
-        val color = if (current || next) theme.active else if (theme.index == 2) Color.TRANSPARENT else theme.bg
-        row.background = ui.ripple(theme.surface(color,if (theme.index == 2) 0f else theme.corner-3,false))
-        if (theme.index == 0 || theme.index == 2 || theme.index == 3) {
+        val color = if (current || next) theme.active else if (theme.index == 2) Color.TRANSPARENT else if (theme.isMikhail()) theme.panel else theme.bg
+        row.background = ui.ripple(theme.surface(color,if (theme.index == 2) 0f else theme.corner-3,theme.isMikhail()))
+        if (theme.index == 0 || theme.index == 2 || theme.index == 3 || theme.isMikhail()) {
             val marker = View(activity).apply { background = theme.surface(if (current || next) theme.accent else theme.line,2f,false) }
             val rail = LinearLayout.LayoutParams(ui.dp(if (current || next) 3 else 1),ui.dp(32)).apply { marginEnd = ui.dp(9) }
             row.addView(marker,rail)
