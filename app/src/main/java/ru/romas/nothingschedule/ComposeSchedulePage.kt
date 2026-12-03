@@ -27,7 +27,7 @@ internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
     fun open(lesson: Schedule.Lesson,date: LocalDate,gap: Int) { detail=lesson; detailDate=date; detailGap=gap }
     ScheduleText(group.label() + if (r.tab!=2 && data!=null) " · "+data.selected.format(Schedule.DATE) else "",12,muted=true,numeric=true)
     if (r.temporary) ScheduleAction("Вернуться к своей группе",modifier=Modifier.fillMaxWidth()) { activity.showGroup(null,false) }
-    ScheduleText(listOf("Сегодня","Завтра","Неделя")[r.tab.coerceIn(0,2)],if(theme.index==2)40 else 47,true)
+    ScheduleText(listOf("Сегодня","Завтра","Неделя")[r.tab.coerceIn(0,2)],if(theme.isMikhail())36 else if(theme.index==2)40 else 47,true)
     Spacer(Modifier.height(9.dp))
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
         listOf("Сегодня","Завтра","Неделя").forEachIndexed { index,name ->
@@ -99,7 +99,7 @@ internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
                     ScheduleText("Далее · "+Schedule.capital(nextDate.format(Schedule.WEEKDAY))+", "+upcoming.timeRange()+"\n"+SubjectNames.display(upcoming.subject),15,muted=true)
                 }
             } else {
-                val timeSize=if(theme.isGlass())38 else if(theme.index==2||theme.index==3)24 else 34
+                val timeSize=if(theme.isGlass())38 else if(theme.index==2||theme.index==3||theme.isMikhail())24 else 34
                 val timeFirst=theme.index==0||theme.index==4||theme.isGlass()
                 if(timeFirst) ScheduleText(main.timeRange(),timeSize,numeric=true)
                 ScheduleText(SubjectNames.display(main.subject),if(theme.index==2)22 else 25,true)
@@ -153,11 +153,20 @@ internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
             val next=lesson in day.next
             val past=day.past(lesson)
             Surface(onClick={open(lesson,day.date,day.breakBefore(lesson))},modifier=Modifier.fillMaxWidth(),
-                color=(if(current||next)theme.active else theme.bg).composeColor(),shape=RoundedCornerShape((theme.corner-3).coerceAtLeast(0f).dp)) {
+                color=(if(current||next)theme.active else if(theme.isMikhail())theme.panel else theme.bg).composeColor(),shape=RoundedCornerShape((theme.corner-3).coerceAtLeast(0f).dp),
+                border=if(theme.isMikhail()) androidx.compose.foundation.BorderStroke(1.dp,theme.line.composeColor()) else null) {
                 Row(Modifier.padding(12.dp),verticalAlignment=Alignment.Top) {
-                    Column(Modifier.width(76.dp)) {
+                    if(theme.isMikhail() && (current||next)) {
+                        Box(Modifier.padding(end=8.dp).width(3.dp).height(32.dp),contentAlignment=Alignment.Center) {
+                            Surface(Modifier.fillMaxSize(),shape=RoundedCornerShape(2.dp),color=theme.accent.composeColor()) {}
+                        }
+                    }
+                    Column(Modifier.width(if(theme.isMikhail())64.dp else 76.dp)) {
                         ScheduleText(lesson.startTime(),16,muted=past,numeric=true)
                         ScheduleText(if(lesson.end<0)"—"else Schedule.formatTime(lesson.end),11,muted=true,numeric=true)
+                    }
+                    if(theme.isMikhail()) {
+                        VerticalDivider(Modifier.height(32.dp).padding(end=9.dp),color=theme.line.composeColor())
                     }
                     Column(Modifier.weight(1f)) {
                         ScheduleText(SubjectNames.display(lesson.subject),16,true,muted=past)

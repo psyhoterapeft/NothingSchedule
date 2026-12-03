@@ -134,6 +134,7 @@ internal fun ScheduleCard(modifier: Modifier=Modifier,active: Boolean=false,onCl
         val brush = when {
             theme.isGlass() -> Brush.verticalGradient(listOf(color.copy(alpha=.78f),theme.bg.composeColor()))
             theme.index==4 -> Brush.linearGradient(listOf(Color(0xFF173F56),Color(0xFF10403F),Color(0xFF102933)))
+            theme.isMikhail() -> Brush.verticalGradient(listOf(color,theme.bg.composeColor()))
             else -> null
         }
         Column((if (brush!=null) Modifier.background(brush) else Modifier).padding(16.dp),content=content)

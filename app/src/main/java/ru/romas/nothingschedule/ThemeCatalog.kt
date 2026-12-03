@@ -12,10 +12,11 @@ import kotlin.math.pow
 
 object ThemeCatalog {
     private const val LIQUID_GLASS = 5
-    @JvmField val KEYS = arrayOf("nothing", "expressive", "light", "dark", "ocean", "glass")
-    @JvmField val NAMES = arrayOf("Nothing OS", "Material 3 Expressive", "Classic Light", "Classic Dark", "Ocean", "Liquid Glass")
+    private const val MIKHAIL = 6
+    @JvmField val KEYS = arrayOf("nothing", "expressive", "light", "dark", "ocean", "glass", "mikhail")
+    @JvmField val NAMES = arrayOf("Nothing OS", "Material 3 Expressive", "Classic Light", "Classic Dark", "Ocean", "Liquid Glass", "МИХАИЛ")
     @JvmField val DESCRIPTIONS = arrayOf("Монохром и точечные часы", "Цвета системы и выразительные формы",
-        "Светлая таблица расписания", "Тёмная лента занятий", "Сине-бирюзовые слои", "Полупрозрачные панели и мягкие блики")
+        "Светлая таблица расписания", "Тёмная лента занятий", "Сине-бирюзовые слои", "Полупрозрачные панели и мягкие блики", "Графитовые панели и серебристые акценты")
     private val DIGITS = arrayOf("111/101/101/101/111", "010/110/010/010/111", "111/001/111/100/111",
         "111/001/111/001/111", "101/101/111/001/001", "111/100/111/001/111", "111/100/111/101/111",
         "111/001/010/010/010", "111/101/111/101/111", "111/101/111/001/111")
@@ -35,10 +36,11 @@ object ThemeCatalog {
         @JvmField val light = index == 2 || (index == 1 || isGlass()) &&
             (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES
         @JvmField val onAccent = if (luminance(accent) > 0.179) 0xFF101416.toInt() else Color.WHITE
-        @JvmField val corner = floatArrayOf(24f,31f,12f,16f,27f,24f)[index]
+        @JvmField val corner = floatArrayOf(24f,31f,12f,16f,27f,24f,20f)[index]
         @JvmField val headline = Typeface.create(when(index) { 1 -> "sans-serif-black"; 4 -> "serif"; else -> "sans-serif" }, Typeface.BOLD)
         @JvmField val numeric = Typeface.create(when { index == 0 -> "monospace"; index == 4 -> "serif"; isGlass() -> "sans-serif-light"; else -> "sans-serif-medium" }, Typeface.NORMAL)
         fun isGlass() = index == LIQUID_GLASS
+        fun isMikhail() = index == MIKHAIL
         fun res(type: String, role: String) = context.resources.getIdentifier(KEYS[index] + "_" + role, type, context.packageName)
         private fun color(role: String) = context.getColor(res("color", role))
         fun surface(fill: Int, radius: Float, stroke: Boolean): GradientDrawable {
@@ -57,6 +59,10 @@ object ThemeCatalog {
             return drawable
         }
         fun hero(): GradientDrawable {
+            if (isMikhail()) return GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(panel,bg)).apply {
+                cornerRadius = dp(context,corner).toFloat()
+                setStroke(maxOf(1, dp(context,1f)),line)
+            }
             if (index == 1) {
                 val card = surface(panel, 30f, false)
                 val round = dp(context,34f).toFloat()

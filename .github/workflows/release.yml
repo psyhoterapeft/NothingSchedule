@@ -3,6 +3,8 @@ name: Android release
 on:
   push:
     tags: ['v*']
+    branches: [main]
+    paths: ['app/build.gradle']
   workflow_dispatch:
 
 permissions:
@@ -14,17 +16,31 @@ concurrency:
 
 jobs:
   preflight:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     outputs:
       publish: ${{ steps.check.outputs.publish }}
+      tag: ${{ steps.check.outputs.tag }}
     steps:
+      - uses: actions/checkout@v4
       - name: Check whether release already exists
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          # Allow this specific release from main when a tag cannot be pushed directly.
+          if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+            version=$(sed -n "s/.*versionName '\\([^']*\\)'.*/\\1/p" app/build.gradle)
+            if [[ "$version" != "3.0.7" ]]; then
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            tag="v$version"
+          else
+            tag="$GITHUB_REF_NAME"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "publish=false" >> "$GITHUB_OUTPUT"
             echo "Existing signed release will be preserved."
           else
@@ -32,6 +48,8 @@ jobs:
           fi
   build:
     needs: preflight
+    env:
+      RELEASE_TAG: ${{ needs.preflight.outputs.tag }}
     if: needs.preflight.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -47,7 +65,7 @@ jobs:
         shell: bash
         run: |
           version=$(sed -n "s/.*versionName '\\([^']*\\)'.*/\\1/p" app/build.gradle)
-          test "v$version" = "$GITHUB_REF_NAME"
+          test "v$version" = "$RELEASE_TAG"
           test "$(cat LICENSE)" = "$(cat app/src/main/assets/LICENSE)"
       - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
         with:
@@ -69,8 +87,8 @@ jobs:
           printf '%s' "$SIGNING_KEY_BASE64" | base64 --decode > "$NOTHING_SCHEDULE_KEYSTORE"
           bash gradlew --no-daemon :app:assembleRelease
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/NothingSchedule-${GITHUB_REF_NAME#v}.apk"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "dist/NothingSchedule-${GITHUB_REF_NAME#v}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "dist/NothingSchedule-${RELEASE_TAG#v}.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "dist/NothingSchedule-${RELEASE_TAG#v}.apk"
           cp LICENSE NOTICE dist/
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
@@ -79,7 +97,9 @@ jobs:
           path: dist/
           if-no-files-found: error
   publish:
-    needs: build
+    needs: [preflight, build]
+    env:
+      RELEASE_TAG: ${{ needs.preflight.outputs.tag }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -94,8 +114,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release already exists; preserving published assets."
             exit 0
           fi
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "Расписание АКТ $GITHUB_REF_NAME" --generate-notes
+          if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+            gh release create "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Расписание АКТ $RELEASE_TAG" --generate-notes
+          else
+            gh release create "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "Расписание АКТ $RELEASE_TAG" --generate-notes
+          fi
