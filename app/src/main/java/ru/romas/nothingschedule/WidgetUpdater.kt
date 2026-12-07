@@ -57,7 +57,8 @@ object WidgetUpdater {
         val options = manager.getAppWidgetOptions(id)
         val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,size.height)
         val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,size.width)
-        val theme = Preferences.widgetTheme(context,id).let { if (it < 0) Preferences.theme(context) else it }
+        val index = Preferences.widgetTheme(context,id).let { if (it < 0) Preferences.theme(context) else it }
+        val theme = ThemeCatalog.get(context,index)
         val showDetails = Preferences.showWidgetDetails(context,id)
         val views = build(context,size,theme,day,false,width,height,group,showDetails)
         if (!showDetails) {
@@ -72,12 +73,12 @@ object WidgetUpdater {
         views.setOnClickPendingIntent(R.id.widget_refresh, PendingIntent.getBroadcast(context,id,refresh,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         // Reuse existing status line and icon: no extra height in compact widgets.
-        views.setTextViewText(R.id.widget_refresh,"↻")
+        setLabel(theme,views,R.id.widget_refresh,"↻")
         views.setContentDescription(R.id.widget_refresh,"Обновить расписание")
         WidgetRefreshFeedback.phase(id)?.let { phase ->
-            views.setTextViewText(R.id.widget_refresh,phase.glyph)
+            setLabel(theme,views,R.id.widget_refresh,phase.glyph)
             views.setContentDescription(R.id.widget_refresh,phase.description)
-            views.setTextViewText(R.id.widget_status,phase.label)
+            setLabel(theme,views,R.id.widget_status,phase.label)
         }
         GlanceWidgetRenderer.publish(context,manager,id,views,width,height)
     }
@@ -93,9 +94,8 @@ object WidgetUpdater {
         return build(context,size,theme,day,true,size.width,size.height)
     }
     @JvmStatic fun build(context: Context,size: Size,index: Int,day: Schedule.Day,preview: Boolean,width: Int,height: Int): RemoteViews =
-        build(context,size,index,day,preview,width,height,null)
-    private fun build(context: Context,size: Size,index: Int,day: Schedule.Day,preview: Boolean,width: Int,height: Int,group: StudyGroup?,showDetails: Boolean = true): RemoteViews {
-        val theme = ThemeCatalog.get(context,index)
+        build(context,size,ThemeCatalog.get(context,index),day,preview,width,height,null)
+    private fun build(context: Context,size: Size,theme: ThemeCatalog.Theme,day: Schedule.Day,preview: Boolean,width: Int,height: Int,group: StudyGroup?,showDetails: Boolean = true): RemoteViews {
         val views = RemoteViews(context.packageName,theme.res("layout",size.key))
         val compact = size == Size.COMPACT
         val tight = height < 123 || compact && width < 122 || !preview && context.resources.configuration.fontScale > 1.18f
@@ -125,15 +125,15 @@ object WidgetUpdater {
                 if (primary == null) groupName else if (day.current.isEmpty()) "Далее" else "Идёт"
         }
         if (size != Size.FULL && groupName.isNotEmpty() && !status.contains(groupName)) status = "$groupName · $status"
-        views.setTextViewText(R.id.widget_status,if (theme.index == 0) status.uppercase(Schedule.RU) else status)
-        views.setTextViewText(R.id.widget_subject,subject)
+        setLabel(theme,views,R.id.widget_status,if (theme.index == 0) status.uppercase(Schedule.RU) else status)
+        setLabel(theme,views,R.id.widget_subject,subject)
         views.setContentDescription(R.id.widget_subject, originalSubject ?: subject)
         applySizing(context,views,size,width,height,theme,subject)
         val display = primary ?: upcoming
-        text(views,R.id.widget_time,display?.timeRange().orEmpty())
-        text(views,R.id.widget_meta,display?.meta().orEmpty())
+        text(theme,views,R.id.widget_time,display?.timeRange().orEmpty())
+        text(theme,views,R.id.widget_meta,display?.meta().orEmpty())
         if (size == Size.FULL) {
-            views.setTextViewText(R.id.widget_date,Schedule.capital(day.date.format(Schedule.WEEKDAY)) + " · " + day.date.format(Schedule.DATE) +
+            setLabel(theme,views,R.id.widget_date,Schedule.capital(day.date.format(Schedule.WEEKDAY)) + " · " + day.date.format(Schedule.DATE) +
                 if (groupName.isEmpty()) "" else " · $groupName")
         }
         val remaining = day.targetMillis() - day.now.toInstant().toEpochMilli()
@@ -143,7 +143,7 @@ object WidgetUpdater {
         val timerFormat = if (day.current.isNotEmpty()) "До конца %s" else if (compact && (tight || remaining >= 3600000)) "Через %s" else "До начала %s"
         views.setChronometer(R.id.widget_timer,SystemClock.elapsedRealtime() + if (live) remaining else 0L,timerFormat,live)
         val label = if (upcoming != null) "Далее · " + Schedule.SHORT_DAYS[upcoming.day - 1] else day.countdown()
-        text(views,R.id.widget_countdown,if (live) "" else label)
+        text(theme,views,R.id.widget_countdown,if (live) "" else label)
         views.setViewVisibility(R.id.widget_progress,if (day.current.isEmpty()) View.GONE else View.VISIBLE)
         views.setProgressBar(R.id.widget_progress,100,day.progress(),false)
         if (!compact) {
@@ -152,15 +152,15 @@ object WidgetUpdater {
                 (if (day.dateOf(following) == day.date) "" else Schedule.SHORT_DAYS[following.day - 1] + " ") +
                 following.startTime() + "  ·  " + SubjectNames.display(following.subject, true)
             val updatedText = if (offline) (if (day.available()) "Офлайн · из кэша" else "") else if (stale) "Данные старше суток" else ""
-            text(views,R.id.widget_following,followingText)
+            text(theme,views,R.id.widget_following,followingText)
             if (size == Size.WIDE && followingText.isNotEmpty() && updatedText.isNotEmpty()) {
                 // Keep the 4×2 layout to one bottom line; move freshness into the status line.
                 val freshness = if (offline) "офлайн" else "кэш"
                 val compactStatus = "$status · $freshness"
-                views.setTextViewText(R.id.widget_status,if (theme.index == 0) compactStatus.uppercase(Schedule.RU) else compactStatus)
-                text(views,R.id.widget_updated,"")
+                setLabel(theme,views,R.id.widget_status,if (theme.index == 0) compactStatus.uppercase(Schedule.RU) else compactStatus)
+                text(theme,views,R.id.widget_updated,"")
             } else {
-                text(views,R.id.widget_updated,updatedText)
+                text(theme,views,R.id.widget_updated,updatedText)
             }
         }
         if (size == Size.FULL) bindRows(context,views,theme,day,width,height)
@@ -214,13 +214,13 @@ object WidgetUpdater {
         val count = minOf(day.lessons.size,if (overflow) available - 1 else available)
         for (lesson in day.lessons.take(count)) {
             val row = RemoteViews(context.packageName,theme.res("layout","widget_row"))
-            row.setTextViewText(R.id.widget_row_time,lesson.timeRange())
-            row.setTextViewText(R.id.widget_row_subject,SubjectNames.display(lesson.subject, true))
+            setLabel(theme,row,R.id.widget_row_time,lesson.timeRange())
+            setLabel(theme,row,R.id.widget_row_subject,SubjectNames.display(lesson.subject, true))
             row.setContentDescription(R.id.widget_row_subject,lesson.subject)
             row.setTextViewTextSize(R.id.widget_row_time,TypedValue.COMPLEX_UNIT_SP,11f * rowScale)
             row.setTextViewTextSize(R.id.widget_row_subject,TypedValue.COMPLEX_UNIT_SP,14f * rowScale)
             row.setTextViewTextSize(R.id.widget_row_meta,TypedValue.COMPLEX_UNIT_SP,10f * rowScale)
-            if (detailed) text(row,R.id.widget_row_meta,lesson.meta())
+            if (detailed) text(theme,row,R.id.widget_row_meta,lesson.meta())
             val selected = day.current.contains(lesson) || day.current.isEmpty() && day.next.contains(lesson)
             if (selected) row.setInt(R.id.widget_row,"setBackgroundResource",theme.res("drawable","selected"))
             if (day.past(lesson)) row.setTextColor(R.id.widget_row_subject,theme.muted)
@@ -228,13 +228,16 @@ object WidgetUpdater {
         }
         if (overflow) {
             val row = RemoteViews(context.packageName,theme.res("layout","widget_row"))
-            text(row,R.id.widget_row_time,"")
-            row.setTextViewText(R.id.widget_row_subject,"Ещё в приложении · " + (day.lessons.size - count))
+            text(theme,row,R.id.widget_row_time,"")
+            setLabel(theme,row,R.id.widget_row_subject,"Ещё в приложении · " + (day.lessons.size - count))
             views.addView(R.id.widget_rows,row)
         }
     }
-    private fun text(views: RemoteViews,id: Int,value: String) {
-        views.setTextViewText(id,value)
+    private fun setLabel(theme: ThemeCatalog.Theme,views: RemoteViews,id: Int,value: String) {
+        views.setTextViewText(id,if (theme.isAleksey()) AlekseyTypography.styled(value) else value)
+    }
+    private fun text(theme: ThemeCatalog.Theme,views: RemoteViews,id: Int,value: String) {
+        setLabel(theme,views,id,value)
         views.setViewVisibility(id,if (value.isEmpty()) View.GONE else View.VISIBLE)
     }
 }

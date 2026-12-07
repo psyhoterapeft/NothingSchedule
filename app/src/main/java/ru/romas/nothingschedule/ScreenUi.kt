@@ -27,7 +27,7 @@ class ScreenUi(@JvmField val context: Activity, theme: Int) {
     fun pad(view: View,left: Int,top: Int,right: Int,bottom: Int) =
         view.setPaddingRelative(dp(left),dp(top),dp(right),dp(bottom))
     fun text(value: String,size: Float,color: Int,face: Typeface?): TextView = TextView(context).apply {
-        text = value
+        text = if (theme.isAleksey()) AlekseyTypography.styled(value) else value
         setTextColor(color)
         textSize = size * scale
         includeFontPadding = true

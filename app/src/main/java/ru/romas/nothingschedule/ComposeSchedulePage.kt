@@ -99,7 +99,7 @@ internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
                     ScheduleText("Далее · "+Schedule.capital(nextDate.format(Schedule.WEEKDAY))+", "+upcoming.timeRange()+"\n"+SubjectNames.display(upcoming.subject),15,muted=true)
                 }
             } else {
-                val timeSize=if(theme.isGlass())38 else if(theme.index==2||theme.index==3||theme.isMikhail())24 else 34
+                val timeSize=if(theme.isGlass())38 else if(theme.index==2||theme.index==3||theme.isMikhail()||theme.isAleksey())24 else 34
                 val timeFirst=theme.index==0||theme.index==4||theme.isGlass()
                 if(timeFirst) ScheduleText(main.timeRange(),timeSize,numeric=true)
                 ScheduleText(SubjectNames.display(main.subject),if(theme.index==2)22 else 25,true)
@@ -154,7 +154,7 @@ internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
             val past=day.past(lesson)
             Surface(onClick={open(lesson,day.date,day.breakBefore(lesson))},modifier=Modifier.fillMaxWidth(),
                 color=(if(current||next)theme.active else if(theme.isMikhail())theme.panel else theme.bg).composeColor(),shape=RoundedCornerShape((theme.corner-3).coerceAtLeast(0f).dp),
-                border=if(theme.isMikhail()) androidx.compose.foundation.BorderStroke(1.dp,theme.line.composeColor()) else null) {
+                border=if(theme.isMikhail() || theme.isAleksey()) androidx.compose.foundation.BorderStroke(1.dp,theme.line.composeColor()) else null) {
                 Row(Modifier.padding(12.dp),verticalAlignment=Alignment.Top) {
                     if(theme.isMikhail() && (current||next)) {
                         Box(Modifier.padding(end=8.dp).width(3.dp).height(32.dp),contentAlignment=Alignment.Center) {
