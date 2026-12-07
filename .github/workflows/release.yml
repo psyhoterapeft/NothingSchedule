@@ -31,7 +31,7 @@ jobs:
           # Allow this specific release from main when a tag cannot be pushed directly.
           if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
             version=$(sed -n "s/.*versionName '\\([^']*\\)'.*/\\1/p" app/build.gradle)
-            if [[ "$version" != "3.0.7" ]]; then
+            if [[ "$version" != "3.0.8" ]]; then
               echo "publish=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
