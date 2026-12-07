@@ -20,6 +20,14 @@ const ScheduleCore = (() => {
   return [...unique.values()].sort((a,b)=>a.date.localeCompare(b.date)||((minutes(a.start)<0?9999:minutes(a.start))-(minutes(b.start)<0?9999:minutes(b.start)))||a.number-b.number);
  }
  const timed = r => minutes(r.start)>=0 && minutes(r.end)>minutes(r.start);
+ const alekseyColors = ['#7e7932','#966282','#a88c26','#ad553b','#725675'];
+ function pairParts(lesson) {
+  const start = minutes(lesson.start);
+  if (start < 0 || minutes(lesson.end) - start !== 95) return [];
+  const time = m => String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+  return [['1-й урок',0,45],['Перемена',45,50],['2-й урок',50,95]]
+   .map(([label,from,to]) => ({label,range:time(start+from)+'–'+time(start+to)}));
+ }
  function state(rows,now=new Date()) {
   const today=date(now), t=+now, active=rows.filter(r=>r.date===today && timed(r) && instant(r.date,r.start)<=t && t<instant(r.date,r.end));
   const next=rows.find(r=>timed(r)&&instant(r.date,r.start)>t);
@@ -38,6 +46,6 @@ const ScheduleCore = (() => {
   return alias?alias[compact?1:0]+(ending?' '+ending[0].trim():''):subject;
  }
  // END GENERATED SUBJECTS
- return {subjectName,API,date,add,monday,minutes,instant,normalize,timed,state,weekURL};
+ return {pairParts,alekseyColors,subjectName,API,date,add,monday,minutes,instant,normalize,timed,state,weekURL};
 })();
 if(typeof module!=='undefined') module.exports=ScheduleCore;

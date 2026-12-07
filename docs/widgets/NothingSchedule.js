@@ -20,6 +20,14 @@ const ScheduleCore = (() => {
   return [...unique.values()].sort((a,b)=>a.date.localeCompare(b.date)||((minutes(a.start)<0?9999:minutes(a.start))-(minutes(b.start)<0?9999:minutes(b.start)))||a.number-b.number);
  }
  const timed = r => minutes(r.start)>=0 && minutes(r.end)>minutes(r.start);
+ const alekseyColors = ['#7e7932','#966282','#a88c26','#ad553b','#725675'];
+ function pairParts(lesson) {
+  const start = minutes(lesson.start);
+  if (start < 0 || minutes(lesson.end) - start !== 95) return [];
+  const time = m => String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+  return [['1-й урок',0,45],['Перемена',45,50],['2-й урок',50,95]]
+   .map(([label,from,to]) => ({label,range:time(start+from)+'–'+time(start+to)}));
+ }
  function state(rows,now=new Date()) {
   const today=date(now), t=+now, active=rows.filter(r=>r.date===today && timed(r) && instant(r.date,r.start)<=t && t<instant(r.date,r.end));
   const next=rows.find(r=>timed(r)&&instant(r.date,r.start)>t);
@@ -38,7 +46,7 @@ const ScheduleCore = (() => {
   return alias?alias[compact?1:0]+(ending?' '+ending[0].trim():''):subject;
  }
  // END GENERATED SUBJECTS
- return {subjectName,API,date,add,monday,minutes,instant,normalize,timed,state,weekURL};
+ return {pairParts,alekseyColors,subjectName,API,date,add,monday,minutes,instant,normalize,timed,state,weekURL};
 })();
 
 
@@ -51,14 +59,33 @@ async function get(url){const r=new Request(url);r.timeoutInterval=10;const body
 let settings=read('settings');
 if(!config.runsInWidget){
  try{const response=await get(C.API+'groups'), groups=response.body.groups; if(!Array.isArray(groups)||!groups.length)throw Error('Нет групп');
- const a=new Alert();a.title='Nothing Schedule';a.message='Введите название группы (например, ИСС-62) или её ID.';a.addTextField('Группа',settings?.name||'');a.addTextField('Подгруппа: 1, 2 или пусто',settings?.sub||'');a.addAction('Сохранить');a.addCancelAction('Отмена');
- if(await a.presentAlert()===0){const value=a.textFieldValue(0).trim().toLowerCase(),g=groups.find(g=>String(g.id)===value||g.name.toLowerCase()===value);if(!g)throw Error('Группа не найдена');const sub=a.textFieldValue(1).trim();if(!['','1','2'].includes(sub))throw Error('Подгруппа должна быть 1, 2 или пустой');settings={id:String(g.id),name:g.name,sub};save('settings',settings)}
+ const a=new Alert();a.title='Nothing Schedule';a.message='Введите название группы (например, ИСС-62) или её ID.';a.addTextField('Группа',settings?.name||'');a.addTextField('Подгруппа: 1, 2 или пусто',settings?.sub||'');a.addAction('Обычная тема');a.addAction('АЛЕКСЕЙ');a.addCancelAction('Отмена');
+ const choice=await a.presentAlert();
+ if(choice>=0){const value=a.textFieldValue(0).trim().toLowerCase(),g=groups.find(g=>String(g.id)===value||g.name.toLowerCase()===value);if(!g)throw Error('Группа не найдена');const sub=a.textFieldValue(1).trim();if(!['','1','2'].includes(sub))throw Error('Подгруппа должна быть 1, 2 или пустой');settings={id:String(g.id),name:g.name,sub,theme:choice===1?'aleksey':'nothing'};save('settings',settings)}
  }catch(e){const a=new Alert();a.title='Ошибка настройки';a.message=String(e);a.addAction('OK');await a.presentAlert()}
 }
-const parameter=(args.widgetParameter||'').trim();if(parameter){const [id,sub='']=parameter.split(':');if(/^\d+$/.test(id)&&['','1','2'].includes(sub))settings={id,name:id,sub}}
+const parameter=(args.widgetParameter||'').trim();if(parameter){const [id,sub='']=parameter.split(':');if(/^\d+$/.test(id)&&['','1','2'].includes(sub))settings={...settings,id,name:id,sub}}
 const w=new ListWidget();w.backgroundColor=new Color('#171717');w.setPadding(12,12,12,12);
 w.url='https://psyhoterapeft.github.io/NothingSchedule/';
-const line=(parent,text,size=12,color='#f4f4f4',bold=false)=>{const v=parent.addText(String(text));v.font=bold?Font.boldSystemFont(size):Font.systemFont(size);v.textColor=new Color(color);v.lineLimit=1;v.minimumScaleFactor=.65;return v};
+const aleksey=settings?.theme==='aleksey';
+const fontNames=['Georgia-Bold','Menlo-Italic','HelveticaNeue-CondensedBlack','Georgia-BoldItalic','CourierNewPSMT'];
+let lineIndex=0;
+if(aleksey){
+ const gradient=new LinearGradient();
+ gradient.colors=[new Color('#bd4d8c'),new Color('#a6a22d')];
+ gradient.locations=[0,1];
+ gradient.startPoint=new Point(0,0);
+ gradient.endPoint=new Point(1,1);
+ w.backgroundGradient=gradient;
+ const title=w.addStack();
+ Array.from('АЛЕКСЕЙ').forEach((letter,index)=>{
+  const style=index%C.alekseyColors.length, glyph=title.addText(letter);
+  glyph.font=new Font(fontNames[style],13);
+  glyph.textColor=new Color(C.alekseyColors[style]);
+ });
+ w.addSpacer(3);
+}
+const line=(parent,text,size=12,color='#f4f4f4',bold=false)=>{const v=parent.addText(String(text));v.font=bold?Font.boldSystemFont(size):Font.systemFont(size);if(aleksey){const style=lineIndex++%C.alekseyColors.length;v.font=new Font(fontNames[style],size);color=C.alekseyColors[style]}v.textColor=new Color(color);v.lineLimit=1;v.minimumScaleFactor=.65;return v};
 line(w,'NOTHING / '+(settings?.name||'SCHEDULE'),10,'#ff525b',true);w.addSpacer(7);
 if(!settings){line(w,'Выберите группу',15,'#fff',true);line(w,'Запустите Scriptable',11,'#aaa')}
 else{
