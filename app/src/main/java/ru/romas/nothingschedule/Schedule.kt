@@ -26,6 +26,16 @@ object Schedule {
     }
     @JvmStatic fun formatTime(minutes: Int): String = String.format(Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60)
 
+    enum class PhaseKind(val minutes: Int, val label: String) {
+        FIRST(45, "1-й урок"),
+        BREAK(5, "Перемена"),
+        SECOND(45, "2-й урок"),
+    }
+
+    data class Phase(val kind: PhaseKind, val start: Int, val end: Int) {
+        fun timeRange() = formatTime(start) + "–" + formatTime(end)
+    }
+
     // Identity equality is intentional: a lesson belongs to a particular dated week.
     class Lesson(
         @JvmField val day: Int, @JvmField val number: Int, start: String, end: String,
@@ -40,6 +50,13 @@ object Schedule {
             val m = value.substringAfter(':').toInt()
             return if (h < 24 && m < 60) h * 60 + m else -1
         }
+        val phases: List<Phase> = if (timed() && this.end - this.start == PhaseKind.entries.sumOf { it.minutes }) {
+            var boundary = this.start
+            PhaseKind.entries.map { kind ->
+                Phase(kind, boundary, boundary + kind.minutes).also { boundary = it.end }
+            }
+        } else emptyList()
+
         fun timed(): Boolean = start >= 0 && end > start
         fun startTime(): String = if (start < 0) "—" else formatTime(start)
         fun timeRange(): String = if (start < 0 && end < 0) "Время не указано" else startTime() + "–" + if (end < 0) "—" else formatTime(end)

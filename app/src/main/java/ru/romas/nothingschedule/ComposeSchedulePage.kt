@@ -190,6 +190,10 @@ internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     detailDate?.let { ScheduleText(Schedule.capital(it.format(Schedule.WEEKDAY))+" · "+it.format(Schedule.DATE),12,accent=true) }
                     ScheduleText(lesson.timeRange(),23,numeric=true)
+                    for (phase in lesson.phases) {
+                        ScheduleText(phase.kind.label + " · " + phase.timeRange(), 14,
+                            muted = phase.kind == Schedule.PhaseKind.BREAK, numeric = true)
+                    }
                     if(lesson.type.isNotEmpty()) ScheduleText(lesson.type,15,muted=true)
                     if(lesson.room.isNotEmpty()) DetailLine("Кабинет",lesson.room)
                     if(lesson.teacher.isNotEmpty()) DetailLine("Преподаватель",lesson.teacher)
