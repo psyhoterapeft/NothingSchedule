@@ -63,9 +63,12 @@ object WidgetAlarm {
             for (lesson in groupDay.lessons) {
                 if (!lesson.timed()) continue
                 val start = Schedule.at(day.date, lesson.start).toInstant().toEpochMilli()
-                val end = Schedule.at(day.date, lesson.end).toInstant().toEpochMilli()
                 if (start > now) next = minOf(next, start)
-                if (end > now) next = minOf(next, end)
+                val boundaries = lesson.phases.map { it.end }.ifEmpty { listOf(lesson.end) }
+                for (boundary in boundaries) {
+                    val time = Schedule.at(day.date, boundary).toInstant().toEpochMilli()
+                    if (time > now) next = minOf(next, time)
+                }
             }
         }
         alarms.set(AlarmManager.RTC, next, tick)

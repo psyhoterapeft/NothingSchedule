@@ -26,6 +26,16 @@ object Schedule {
     }
     @JvmStatic fun formatTime(minutes: Int): String = String.format(Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60)
 
+    enum class PhaseKind(val minutes: Int, val label: String, val countdownPrefix: String) {
+        FIRST(45, "1-й урок", "До перемены "),
+        BREAK(5, "Перемена", "До 2-го урока "),
+        SECOND(45, "2-й урок", "До конца "),
+    }
+
+    data class Phase(val kind: PhaseKind, val start: Int, val end: Int) {
+        fun timeRange() = formatTime(start) + "–" + formatTime(end)
+    }
+
     // Identity equality is intentional: a lesson belongs to a particular dated week.
     class Lesson(
         @JvmField val day: Int, @JvmField val number: Int, start: String, end: String,
@@ -40,6 +50,13 @@ object Schedule {
             val m = value.substringAfter(':').toInt()
             return if (h < 24 && m < 60) h * 60 + m else -1
         }
+        val phases: List<Phase> = if (timed() && this.end - this.start == PhaseKind.entries.sumOf { it.minutes }) {
+            var boundary = this.start
+            PhaseKind.entries.map { kind ->
+                Phase(kind, boundary, boundary + kind.minutes).also { boundary = it.end }
+            }
+        } else emptyList()
+
         fun timed(): Boolean = start >= 0 && end > start
         fun startTime(): String = if (start < 0) "—" else formatTime(start)
         fun timeRange(): String = if (start < 0 && end < 0) "Время не указано" else startTime() + "–" + if (end < 0) "—" else formatTime(end)
@@ -122,19 +139,31 @@ object Schedule {
             }
             return if (previousEnd < 0) 0 else maxOf(0, lesson.start - previousEnd)
         }
+        fun currentPhase(lesson: Lesson? = current.firstOrNull()): Phase? =
+            if (lesson != null && lesson in current) lesson.phases.firstOrNull { minute in it.start until it.end } else null
+
+        fun countdownPrefix(): String =
+            currentPhase()?.kind?.countdownPrefix ?: if (current.isEmpty()) "До начала " else "До конца "
+
         fun targetMillis(): Long {
             val lesson = primary() ?: return 0
-            return at(date, if (current.isEmpty()) lesson.start else lesson.end).toInstant().toEpochMilli()
+            return at(date, if (current.isEmpty()) lesson.start else currentPhase(lesson)?.end ?: lesson.end).toInstant().toEpochMilli()
         }
         fun countdown(): String {
             val target = targetMillis()
             if (target == 0L) return ""
             val millis = target - now.toInstant().toEpochMilli()
-            return (if (current.isEmpty()) "До начала " else "До конца ") + duration(maxOf(1L, (millis + 59999) / 60000))
+            return countdownPrefix() + duration(maxOf(1L, (millis + 59999) / 60000))
         }
-        fun progress(): Int = current.firstOrNull()?.let { (minute - it.start) * 100 / (it.end - it.start) } ?: 0
+        fun progress(): Int {
+            val lesson = current.firstOrNull() ?: return 0
+            val phase = currentPhase(lesson)
+            val start = phase?.start ?: lesson.start
+            val end = phase?.end ?: lesson.end
+            return (minute - start) * 100 / (end - start)
+        }
         fun status(): String = when {
-            current.isNotEmpty() -> "Идёт пара"
+            current.isNotEmpty() -> currentPhase()?.kind?.label ?: "Идёт пара"
             next.isNotEmpty() -> "Следующая пара"
             finished() -> "Учебный день окончен"
             available() && lessons.isEmpty() -> "День без занятий"
