@@ -171,10 +171,7 @@ internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
                     Column(Modifier.weight(1f)) {
                         ScheduleText(SubjectNames.display(lesson.subject),16,true,muted=past)
                         if(lesson.meta().isNotEmpty()) ScheduleText(lesson.meta(),12,muted=true)
-                        if (lesson.phases.isNotEmpty()) {
-                            PairPhases(lesson, day.currentPhase(lesson), past)
-                        }
-                        val status=when {current && lesson.phases.isEmpty()->"Сейчас";next->"Следующая";past->"Прошла";else->""}
+                        val status=when {current->"Сейчас";next->"Следующая";past->"Прошла";else->""}
                         if(status.isNotEmpty()) ScheduleText(status,11,muted=past,accent=current||next,numeric=true)
                     }
                     ScheduleText("›",21,muted=true)
@@ -193,7 +190,10 @@ internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
                 Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     detailDate?.let { ScheduleText(Schedule.capital(it.format(Schedule.WEEKDAY))+" · "+it.format(Schedule.DATE),12,accent=true) }
                     ScheduleText(lesson.timeRange(),23,numeric=true)
-                    if (lesson.phases.isNotEmpty()) PairPhases(lesson, if (detailDate == day.date) day.currentPhase(lesson) else null)
+                    for (phase in lesson.phases) {
+                        ScheduleText(phase.kind.label + " · " + phase.timeRange(), 14,
+                            muted = phase.kind == Schedule.PhaseKind.BREAK, numeric = true)
+                    }
                     if(lesson.type.isNotEmpty()) ScheduleText(lesson.type,15,muted=true)
                     if(lesson.room.isNotEmpty()) DetailLine("Кабинет",lesson.room)
                     if(lesson.teacher.isNotEmpty()) DetailLine("Преподаватель",lesson.teacher)
@@ -203,14 +203,6 @@ internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
             })
     }
 }
-@Composable private fun PairPhases(lesson: Schedule.Lesson, current: Schedule.Phase?, past: Boolean = false) {
-    for (phase in lesson.phases) {
-        val active = phase == current
-        ScheduleText(phase.kind.label + " · " + phase.timeRange(), 12, bold = active,
-            muted = past || phase.kind == Schedule.PhaseKind.BREAK, accent = active, numeric = true)
-    }
-}
-
 @Composable private fun DetailLine(label:String,value:String) {
     Column { ScheduleText(label,12,muted=true); ScheduleText(value,16) }
 }

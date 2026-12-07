@@ -8,25 +8,22 @@ class PairPhasesTest {
     private val date = LocalDate.of(2026, 11, 30)
     private fun lesson(start: String, end: String) = Schedule.Lesson(1, 1, start, end, "Физика", "", "", "")
 
-    @Test fun exactBoundariesChangePhaseWithoutSplittingThePair() {
+    @Test fun standardPairHasThreeDetailIntervals() {
+        val lesson = lesson("08:30", "10:05")
+        assertEquals(listOf("08:30–09:15", "09:15–09:20", "09:20–10:05"), lesson.phases.map { it.timeRange() })
+        assertEquals(listOf(Schedule.PhaseKind.FIRST, Schedule.PhaseKind.BREAK, Schedule.PhaseKind.SECOND),
+            lesson.phases.map { it.kind })
+    }
+
+    @Test fun mainTimerStillCountsToTheEndOfThePair() {
         val lesson = lesson("08:30", "10:05")
         val week = Schedule.Week(date, listOf(lesson), 0)
-        fun day(hour: Int, minute: Int) = Schedule.Day(week, date, date.atTime(hour, minute).atZone(Schedule.ZONE))
+        val day = Schedule.Day(week, date, date.atTime(9, 15).atZone(Schedule.ZONE))
 
-        val first = day(8, 30)
-        val pause = day(9, 15)
-        val second = day(9, 20)
-        assertEquals(listOf("08:30–09:15", "09:15–09:20", "09:20–10:05"), lesson.phases.map { it.timeRange() })
-        assertEquals(Schedule.PhaseKind.FIRST, first.currentPhase()?.kind)
-        assertEquals("До перемены 45 мин", first.countdown())
-        assertEquals(Schedule.PhaseKind.BREAK, pause.currentPhase()?.kind)
-        assertEquals("До 2-го урока 5 мин", pause.countdown())
-        assertEquals(1, pause.remaining)
-        assertSame(lesson, pause.primary())
-        assertEquals(Schedule.PhaseKind.SECOND, second.currentPhase()?.kind)
-        assertEquals("До конца 45 мин", second.countdown())
-        assertNull(day(10, 5).currentPhase())
-        assertTrue(day(10, 5).finished())
+        assertSame(lesson, day.primary())
+        assertEquals(1, day.remaining)
+        assertEquals("Идёт пара", day.status())
+        assertEquals("До конца 50 мин", day.countdown())
     }
 
     @Test fun shortenedAndUnknownTimesHaveNoPhases() {

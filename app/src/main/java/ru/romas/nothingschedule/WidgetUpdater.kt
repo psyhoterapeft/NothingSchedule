@@ -140,8 +140,7 @@ object WidgetUpdater {
         val live = primary != null && !preview && remaining > 0
         views.setViewVisibility(R.id.widget_timer,if (live) View.VISIBLE else View.GONE)
         views.setChronometerCountDown(R.id.widget_timer,true)
-        val timerFormat = if (day.current.isEmpty() && compact && (tight || remaining >= 3600000)) "Через %s"
-            else day.countdownPrefix() + "%s"
+        val timerFormat = if (day.current.isNotEmpty()) "До конца %s" else if (compact && (tight || remaining >= 3600000)) "Через %s" else "До начала %s"
         views.setChronometer(R.id.widget_timer,SystemClock.elapsedRealtime() + if (live) remaining else 0L,timerFormat,live)
         val label = if (upcoming != null) "Далее · " + Schedule.SHORT_DAYS[upcoming.day - 1] else day.countdown()
         text(views,R.id.widget_countdown,if (live) "" else label)
