@@ -172,7 +172,8 @@ internal fun ComposeThemeChoice(index:Int,selected:Boolean,onClick:()->Unit) {
                     if(index==0) {
                         val bitmap=remember(sample.text){ThemeCatalog.clock("08:30",sample.text).asImageBitmap()}
                         Image(bitmap,null,Modifier.width(39.dp).height(12.dp))
-                    } else Text("08:30",color=sample.text.composeColor())
+                    } else if (sample.isAleksey()) Text(AlekseyTypography.annotated("08:30"))
+                    else Text("08:30",color=sample.text.composeColor())
                     Spacer(Modifier.height(3.dp))
                     Surface(Modifier.width(if(index==0)13.dp else 26.dp).height(3.dp),shape=RoundedCornerShape(2.dp),color=sample.accent.composeColor()){}
                 }

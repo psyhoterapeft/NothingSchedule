@@ -1,0 +1,11 @@
+<resources>
+    <color name="aleksey_bg">#A6A22D</color>
+    <color name="aleksey_app">#A6A22D</color>
+    <color name="aleksey_panel">#BD4D8C</color>
+    <color name="aleksey_chip">#C4CF36</color>
+    <color name="aleksey_text">#7E7932</color>
+    <color name="aleksey_muted">#966282</color>
+    <color name="aleksey_accent">#AD553B</color>
+    <color name="aleksey_active">#B7A829</color>
+    <color name="aleksey_line">#7338AB</color>
+</resources>

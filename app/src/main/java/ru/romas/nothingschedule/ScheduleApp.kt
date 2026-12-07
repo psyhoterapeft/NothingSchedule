@@ -2,6 +2,7 @@ package ru.romas.nothingschedule
 
 import android.os.SystemClock
 import android.widget.LinearLayout
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -107,6 +108,10 @@ internal fun ScheduleApp(activity: MainActivity, state: ScreenState) {
 internal fun ScheduleText(text: String,size: Int,bold: Boolean=false,muted: Boolean=false,accent: Boolean=false,
     numeric: Boolean=false,modifier: Modifier=Modifier,align: TextAlign?=null) {
     val theme=LocalScheduleTheme.current
+    if (theme.isAleksey()) {
+        Text(AlekseyTypography.annotated(text),modifier=modifier,fontSize=size.sp,textAlign=align)
+        return
+    }
     Text(text=text,modifier=modifier,color=when { accent -> theme.accent; muted -> theme.muted; else -> theme.text }.composeColor(),
         fontSize=size.sp,fontWeight=if (bold) FontWeight.Bold else FontWeight.Normal,
         fontFamily=when { theme.index==4 && (numeric||bold) -> FontFamily.Serif; theme.index==0 && numeric -> FontFamily.Monospace; else -> FontFamily.Default },
@@ -120,7 +125,8 @@ internal fun ScheduleAction(text: String,selected: Boolean=false,modifier: Modif
         shape=RoundedCornerShape(theme.corner.dp),color=(if (selected) theme.accent else theme.chip).composeColor(),
         contentColor=(if(selected) theme.onAccent else theme.text).composeColor()) {
         Box(Modifier.padding(horizontal=8.dp,vertical=9.dp),contentAlignment=Alignment.Center) {
-            Text(text,fontSize=13.sp,fontWeight=FontWeight.Medium,textAlign=TextAlign.Center)
+            if (theme.isAleksey()) ScheduleText(text,13,align=TextAlign.Center)
+            else Text(text,fontSize=13.sp,fontWeight=FontWeight.Medium,textAlign=TextAlign.Center)
         }
     }
 }
@@ -134,13 +140,15 @@ internal fun ScheduleCard(modifier: Modifier=Modifier,active: Boolean=false,onCl
         val brush = when {
             theme.isGlass() -> Brush.verticalGradient(listOf(color.copy(alpha=.78f),theme.bg.composeColor()))
             theme.index==4 -> Brush.linearGradient(listOf(Color(0xFF173F56),Color(0xFF10403F),Color(0xFF102933)))
+            theme.isAleksey() -> Brush.linearGradient(listOf(color,theme.bg.composeColor()))
             theme.isMikhail() -> Brush.verticalGradient(listOf(color,theme.bg.composeColor()))
             else -> null
         }
         Column((if (brush!=null) Modifier.background(brush) else Modifier).padding(16.dp),content=content)
     }
-    if (onClick==null) Surface(modifier=modifier,shape=shape,color=color,content=body)
-    else Surface(onClick=onClick,modifier=modifier,shape=shape,color=color,content=body)
+    val border = if (theme.isAleksey()) BorderStroke(3.dp,theme.line.composeColor()) else null
+    if (onClick==null) Surface(modifier=modifier,shape=shape,color=color,border=border,content=body)
+    else Surface(onClick=onClick,modifier=modifier,shape=shape,color=color,border=border,content=body)
 }
 
 @Composable
