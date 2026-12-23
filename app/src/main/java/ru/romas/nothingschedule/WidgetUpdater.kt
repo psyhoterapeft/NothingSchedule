@@ -134,7 +134,12 @@ object WidgetUpdater {
         applySizing(context,views,size,width,height,theme,subject)
         val display = primary ?: upcoming
         text(theme,views,R.id.widget_time,display?.timeRange().orEmpty())
+        val compactRoom = compact && showDetails && display != null && display.room.length in 1..5
         text(theme,views,R.id.widget_meta,display?.meta().orEmpty())
+        if (compactRoom && !tight) {
+            views.setTextViewTextSize(R.id.widget_meta,TypedValue.COMPLEX_UNIT_SP,13f)
+            views.setTextColor(R.id.widget_meta,theme.text)
+        }
         if (size == Size.FULL) {
             setLabel(theme,views,R.id.widget_date,Schedule.capital(day.date.format(Schedule.WEEKDAY)) + " · " + day.date.format(Schedule.DATE) +
                 if (groupName.isEmpty()) "" else " · $groupName")
@@ -153,7 +158,8 @@ object WidgetUpdater {
             val following = if (primary == null || !showDetails) null else day.following()
             val followingText = if (following == null) "" else "Далее  " +
                 (if (day.dateOf(following) == day.date) "" else Schedule.SHORT_DAYS[following.day - 1] + " ") +
-                following.startTime() + "  ·  " + SubjectNames.display(following.subject, true)
+                following.startTime() + (if (following.room.isEmpty()) "" else " · каб. " + following.room) +
+                " · " + SubjectNames.display(following.subject, true)
             val updatedText = if (group?.isTeacher == true && (offline || stale)) "Возможны изменения" else if (offline) (if (day.available()) "Офлайн · из кэша" else "") else if (stale) "Данные старше суток" else ""
             text(theme,views,R.id.widget_following,followingText)
             if (size == Size.WIDE && followingText.isNotEmpty() && updatedText.isNotEmpty()) {
@@ -218,7 +224,10 @@ object WidgetUpdater {
         for (lesson in day.lessons.take(count)) {
             val row = RemoteViews(context.packageName,theme.res("layout","widget_row"))
             setLabel(theme,row,R.id.widget_row_time,lesson.timeRange())
-            setLabel(theme,row,R.id.widget_row_subject,SubjectNames.display(lesson.subject, true))
+            val right = if (detailed) "" else listOf(lesson.audience,lesson.room)
+                .filter { it.isNotEmpty() }.joinToString(" · ")
+            setLabel(theme,row,R.id.widget_row_subject,SubjectNames.display(lesson.subject,true) +
+                if (right.isEmpty()) "" else " · $right")
             row.setContentDescription(R.id.widget_row_subject,lesson.subject)
             row.setTextViewTextSize(R.id.widget_row_time,TypedValue.COMPLEX_UNIT_SP,11f * rowScale)
             row.setTextViewTextSize(R.id.widget_row_subject,TypedValue.COMPLEX_UNIT_SP,14f * rowScale)

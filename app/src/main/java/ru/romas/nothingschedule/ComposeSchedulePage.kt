@@ -34,7 +34,7 @@ internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
     fun open(lesson: Schedule.Lesson,date: LocalDate,gap: Int) { detail=lesson; detailDate=date; detailGap=gap }
     ScheduleText(group.label() + if (r.tab!=2 && data!=null) " · "+data.selected.format(Schedule.DATE) else "",12,muted=true,numeric=true)
     if (r.temporary) ScheduleAction("Вернуться к своему расписанию",modifier=Modifier.fillMaxWidth()) { activity.showGroup(null,false) }
-    ScheduleText(listOf("Сегодня","Завтра","Неделя")[r.tab.coerceIn(0,2)],if(theme.isMikhail())36 else if(theme.index==2)40 else 47,true)
+    ScheduleText(listOf("Сегодня","Завтра","Неделя")[r.tab.coerceIn(0,2)],36,true)
     Spacer(Modifier.height(9.dp))
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
         listOf("Сегодня","Завтра","Неделя").forEachIndexed { index,name ->
@@ -113,25 +113,47 @@ internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
                     ScheduleText("Далее · "+Schedule.capital(nextDate.format(Schedule.WEEKDAY))+", "+upcoming.timeRange()+"\n"+SubjectNames.display(upcoming.subject),15,muted=true)
                 }
             } else {
-                val timeSize=if(theme.isGlass())38 else if(theme.index==2||theme.index==3||theme.isMikhail()||theme.isAleksey())24 else 34
-                val timeFirst=theme.index==0||theme.index==4||theme.isGlass()
-                if(timeFirst) ScheduleText(main.timeRange(),timeSize,numeric=true)
-                ScheduleText(SubjectNames.display(main.subject),if(theme.index==2)22 else 25,true)
-                if(!timeFirst) ScheduleText(main.timeRange(),timeSize,numeric=true)
-                if(main.meta().isNotEmpty()) ScheduleText(main.meta(),14,muted=true)
-                Spacer(Modifier.height(7.dp))
-                ScheduleText(day.countdown(),13,accent=true,numeric=true)
-                if(day.current.isNotEmpty()) {
-                    Spacer(Modifier.height(5.dp))
-                    LinearProgressIndicator(progress={day.progress().coerceIn(0,100)/100f},
-                        modifier=Modifier.fillMaxWidth(),color=theme.accent.composeColor(),trackColor=theme.line.composeColor())
+                val shortRoom = main.room.length in 1..5 && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.25f
+                Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        ScheduleText(main.timeRange(),17,true,numeric=true)
+                        Spacer(Modifier.height(6.dp))
+                        ScheduleText(SubjectNames.display(main.subject),if(theme.index==2)22 else 24,true)
+                        val meta = if (shortRoom) main.audience.ifEmpty { main.teacher } else main.meta()
+                        if (meta.isNotEmpty()) ScheduleText(meta,14,muted=true)
+                    }
+                    if (shortRoom) {
+                        Spacer(Modifier.width(10.dp))
+                        Column(horizontalAlignment=Alignment.End) {
+                            ScheduleText(main.room,if (main.room.length>3) 24 else 32,true,numeric=true)
+                            ScheduleText("КАБИНЕТ",11,muted=true,numeric=true)
+                        }
+                    }
                 }
+                Spacer(Modifier.height(12.dp))
+                if(day.current.isNotEmpty()) {
+                    val progress = day.progress().coerceIn(0,100)/100f
+                    if (theme.index == 0) {
+                        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(7.dp)) {
+                            val step = size.width / 42
+                            repeat(42) { index ->
+                                drawRect(if (index < progress * 42) theme.accent.composeColor() else theme.line.composeColor(),
+                                    androidx.compose.ui.geometry.Offset(index * step,0f),
+                                    androidx.compose.ui.geometry.Size(step * .6f,size.height))
+                            }
+                        }
+                    } else LinearProgressIndicator(progress={progress},
+                        modifier=Modifier.fillMaxWidth(),color=theme.accent.composeColor(),trackColor=theme.line.composeColor())
+                    Spacer(Modifier.height(8.dp))
+                }
+                ScheduleText(day.countdown(),15,true,accent=true,numeric=true)
                 val next=day.following()
                 if(next!=null && day.dateOf(next)==day.date) {
                     Spacer(Modifier.height(9.dp))
                     HorizontalDivider(color=theme.line.composeColor())
                     Spacer(Modifier.height(6.dp))
-                    ScheduleText("Далее · "+next.startTime()+" · "+SubjectNames.display(next.subject,true),13,muted=true)
+                    ScheduleText("Далее · "+next.startTime()+" · "+SubjectNames.display(next.subject,true) +
+                        (if (next.room.isEmpty()) "" else " · каб. " + next.room),13,muted=true)
                 }
             }
         }
@@ -162,7 +184,8 @@ internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
         for((i,lesson) in day.lessons.withIndex()) {
             if(i>0) Spacer(Modifier.height(7.dp))
             val gap=if(i==0||day.lessons[i-1].start==lesson.start)0 else day.breakBefore(lesson)
-            if(gap>0) ScheduleText("Перемена · $gap мин",11,muted=true,numeric=true,modifier=Modifier.padding(start=14.dp,bottom=5.dp))
+            if(gap>0) ScheduleText((if (gap>=90) "Окно" else "Перемена") + " · " + Schedule.duration(gap.toLong()),
+                12,muted=gap<90,accent=gap>=90,numeric=true,modifier=Modifier.padding(start=14.dp,bottom=5.dp))
             val current=lesson in day.current
             val next=lesson in day.next
             val past=day.past(lesson)

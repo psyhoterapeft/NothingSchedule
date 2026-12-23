@@ -59,7 +59,7 @@ object ScheduleRepository {
     @JvmStatic fun refreshToday(context: Context, group: StudyGroup?, callback: Consumer<Boolean>) {
         val today = Schedule.now().toLocalDate()
         refresh(context, group, today) { ok ->
-            if (ok && today.dayOfWeek.value >= 6) {
+            if (ok && (group?.isTeacher == true || today.dayOfWeek.value >= 6)) {
                 refresh(context, group, Schedule.monday(today).plusWeeks(1)) { callback.accept(true) }
             } else callback.accept(ok)
         }

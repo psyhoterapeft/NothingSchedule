@@ -10,6 +10,9 @@ const groupId=()=>temporary?.id||browse||(role==='teacher'?staff?.id:primary);
 const useTeacher=()=>C.isTeacher(groupId());
 function profileUI(){
  const active=role==='teacher';
+ const who=temporary?.name||groups.find(g=>g.id===groupId())?.name||(active?staff?.name:null);
+ $('settings-label').textContent=(who||'Моё расписание')+(!useTeacher()&&sub?' · подгр. '+sub:'')+'  ·  Настройки';
+ $('old-group').textContent=groups.find(g=>g.id===primary)?.name||'Группа и подгруппа';
  $('profile').textContent=(active?staff?.name||'Преподаватель':'Ученик')+' · Сменить роль';
  $('primary').parentElement.hidden=active;
  $('sub').parentElement.hidden=useTeacher();
@@ -37,7 +40,7 @@ function chooseRole(value,person){
   save('role4',role);
  }
  temporary=preview?person:null;browse='';sub=primarySub;
- $('roles').close();resetView();
+ $('roles').close();$('settings').open=false;resetView();
  if(role==='student'&&!primary&&!temporary)$('primary').focus();
 }
 function presets(){
@@ -171,10 +174,34 @@ function render(){
  const hero=$('hero');hero.replaceChildren();
  if(temporary) $('return-profile').textContent=temporary.name+' · Вернуться к своему расписанию';else $('return-profile').textContent='Вернуться к своему расписанию';hero.hidden=!state.primary;
  hero.classList.toggle('lesson-open',Boolean(state.primary));
- if(state.primary){const p=state.primary;hero.append(element('small','',state.active.length?'ИДЁТ ПАРА':'СЛЕДУЮЩАЯ ПАРА'),lessonTitle('h2',p),element('div','',human(p.date)+' · '+p.start+'–'+p.end+(p.groups?' · '+C.audience(p):'')+(p.room?' · каб. '+p.room:'')),element('div','timer',countdown(state,now)))}
- const list=$('lessons');list.replaceChildren();let last='';
+ if(state.primary){
+  const p=state.primary;
+  const live=state.active.length>0;
+  const top=element('div','hero-top');
+  top.append(element('small','',live?'● СЕЙЧАС':'СЛЕДУЮЩАЯ ПАРА'),element('span','',p.start+'–'+p.end));
+  const body=element('div','hero-body'),info=element('div','');
+  info.append(lessonTitle('h2',p),element('div','hero-meta',[C.audience(p),p.subgroup?'подгр. '+p.subgroup:''].filter(Boolean).join(' · ')));
+  body.append(info);
+  if(p.room){
+   const room=element('div','room-number',p.room);
+   room.append(element('small','','КАБИНЕТ'));body.append(room);
+  }
+  hero.append(top,body);
+  if(live){
+   const track=element('div','pair-progress'),fill=element('div','');
+   const start=C.instant(p.date,p.start);
+   fill.style.width=(100*(+now-start)/(C.instant(p.date,p.end)-start))+'%';
+   track.append(fill);hero.append(track);
+  }else if(p.date!==C.date())hero.append(element('div','hero-meta',human(p.date)));
+  hero.append(element('div','timer',countdown(state,now)));
+ }
+ const list=$('lessons');list.replaceChildren();let last='',lastEnd=0;
  for(const r of rows.filter(r=>r.date>=start&&r.date<=end)){
- if(mode==='week'&&r.date!==last){list.append(element('h2','dayheading',human(r.date)));last=r.date}
+ if(mode==='week'&&r.date!==last)list.append(element('h2','dayheading',human(r.date)));
+ if(r.date!==last){last=r.date;lastEnd=0}
+ const gap=C.minutes(r.start)-lastEnd;
+ if(lastEnd>0&&gap>=40)list.append(element('div','break-time',(gap>=90?'Окно':'Перерыв')+' · '+gap+' мин'));
+ lastEnd=Math.max(lastEnd,C.minutes(r.end));
  const item=element('article','lesson lesson-open'+(state.active.includes(r)?' active':C.timed(r)&&C.instant(r.date,r.end)<=+now?' past':''));
  const time=element('div','time');time.append(element('div','',r.start||'—'),element('div','',r.end||'—'));
  const info=element('div');info.append(lessonTitle('h3',r),element('p','',[r.room?'Каб. '+r.room:'',C.audience(r),r.subgroup?'Подгр. '+r.subgroup:''].filter(Boolean).join(' · ')));if(r.type)info.append(element('p','',r.type));item.append(time,info);list.append(item)
