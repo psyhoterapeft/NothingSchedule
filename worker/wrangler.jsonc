@@ -6,5 +6,12 @@
   "triggers": { "crons": ["* * * * *"] },
   "d1_databases": [
     { "binding": "DB", "database_name": "arcotel-teachers-dev" }
-  ]
+  ],
+  "previews": {
+    "vars": { "PREVIEW_READ_ONLY": "1" },
+    "services": [{ "binding": "SOURCE", "service": "arcotel-schedule" }],
+    "d1_databases": [
+      { "binding": "DB", "database_id": "cc8305a5-4fc4-4ea0-b6ed-4eed620dacc6" }
+    ]
+  }
 }

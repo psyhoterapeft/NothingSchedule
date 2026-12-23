@@ -48,7 +48,7 @@ async function fixture(t, source = () => [row]) {
     return res.json();
   }
   await run(0);
-  return {api,run,requests,sqlite};
+  return {api,run,requests,sqlite,DB,SOURCE};
 }
 
 test("explicit groups, search, shared lecture, missing names and coverage",async t=>{
@@ -168,4 +168,21 @@ test("week +2 without published lessons, archive rollover and quiet hours",async
   assert.equal(archive.state,'archive');
   assert.equal(archive.lessons[0].groups.length,47);
   assert.equal((await api('/teacher/week?id=ивановии&date=2026-12-14')).state,'no_archive');
+});
+
+test("previews read snapshots without scheduling sync or enqueuing distant weeks", async t => {
+  const {DB,SOURCE,sqlite,requests}=await fixture(t);
+  const env={DB,SOURCE,PREVIEW_READ_ONLY:"1"};
+  sqlite.exec("PRAGMA query_only=ON");
+  const count=requests.length;
+  await worker.scheduled({scheduledTime:now+minute},env);
+  assert.equal(requests.length,count);
+  for(const path of ["/teachers","/teacher/week?id=ивановии&date=2027-02-02"]){
+    const res=await worker.fetch(new Request("https://test.invalid"+path),env);
+    assert.equal(res.status,200);
+    const data=await res.json();
+    if(path==="/teachers") assert.ok(data.teachers.length);
+    else assert.equal(data.state,"collecting");
+  }
+  assert.equal(sqlite.prepare("SELECT count(*) n FROM demand").get().n,0);
 });

@@ -183,7 +183,7 @@ function reply(body, status = 200) {
   return Response.json(body, {status, headers});
 }
 
-async function serve(request, db, now = Date.now(), get = fetch) {
+async function serve(request, db, now = Date.now(), get = fetch, readOnly = false) {
   const u = new URL(request.url);
   const path = u.pathname.replace(/\/+$/, "") || "/";
   if (request.method === "OPTIONS") return reply({});
@@ -255,7 +255,7 @@ async function serve(request, db, now = Date.now(), get = fetch) {
   const stateName = archived ? (times.length ? "archive" : "no_archive") :
     missing.length ? "collecting" : stale.length ? "stale" : publishedGroups ? "ready" : "empty";
   const base = {weekStart:week, coverage, state:stateName};
-  if (!status && offset>=2 && (missing.length || stale.length)) {
+  if (!readOnly && !status && offset>=2 && (missing.length || stale.length)) {
     await db.prepare("INSERT OR IGNORE INTO demand(week,requested) VALUES(?,?)").bind(week,now).run();
   }
   if (status) return reply({...base,version:"4.0.0-dev.3",source:"SOURCE"});
@@ -285,13 +285,14 @@ function source(env) {
 export default {
   async fetch(request, env) {
     if (!env.SOURCE) return reply({error:"SOURCE_NOT_BOUND"},503);
-    try { return await serve(request,env.DB,Date.now(),source(env)); }
+    try { return await serve(request,env.DB,Date.now(),source(env),env.PREVIEW_READ_ONLY==="1"); }
     catch (e) {
       console.error(e.message);
       return reply({error:"SOURCE_OR_DB_UNAVAILABLE"},503);
     }
   },
   async scheduled(event, env) {
+    if (env.PREVIEW_READ_ONLY==="1") return;
     if (!env.SOURCE) throw Error("Bind SOURCE to arcotel-schedule");
     await sync(env.DB, event.scheduledTime,source(env));
   }
