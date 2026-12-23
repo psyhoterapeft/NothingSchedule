@@ -31,7 +31,7 @@ jobs:
           # Allow this specific release from main when a tag cannot be pushed directly.
           if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
             version=$(sed -n "s/.*versionName '\\([^']*\\)'.*/\\1/p" app/build.gradle)
-            if [[ "$version" != "3.0.8" ]]; then
+            if [[ "$version" != "4.0.0" ]]; then
               echo "publish=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
@@ -89,6 +89,7 @@ jobs:
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk "dist/NothingSchedule-${RELEASE_TAG#v}.apk"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "dist/NothingSchedule-${RELEASE_TAG#v}.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs dist/*.apk | grep -Fx 'Signer #1 certificate SHA-256 digest: cd4c5f22f0cf287d5bd2ac06bfb199142e496509918cfec0d486025bfc30ca0b'
           cp LICENSE NOTICE dist/
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
@@ -104,6 +105,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: signed-release
@@ -118,8 +122,9 @@ jobs:
             echo "Release already exists; preserving published assets."
             exit 0
           fi
+          (cd dist && sha256sum -c SHA256SUMS.txt)
           if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
-            gh release create "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Расписание АКТ $RELEASE_TAG" --generate-notes
+            gh release create "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Расписание АКТ $RELEASE_TAG" --notes-file CHANGELOG.md
           else
             gh release create "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "Расписание АКТ $RELEASE_TAG" --generate-notes
           fi
