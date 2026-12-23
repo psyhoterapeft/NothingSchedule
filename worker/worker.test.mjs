@@ -106,3 +106,12 @@ test("input validation and student compatibility", async t=>{
   await api("/week?group=56999&subgroup=2");
   assert.equal(requests.at(-1).href,"https://arcotel-schedule.hoken0729.workers.dev/week?group=56999&subgroup=2");
 });
+
+test("identify the deployed service binding build",async t=>{
+  const {api}=await fixture(t);
+  const status=await api("/sync/status");
+  assert.equal(status.version,"4.0.0-dev.2");
+  assert.equal(status.source,"SOURCE");
+  const res=await worker.fetch(new Request("https://test.invalid/sync/status"),{});
+  assert.equal((await res.json()).error,"SOURCE_NOT_BOUND");
+});

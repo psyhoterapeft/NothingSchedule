@@ -170,7 +170,7 @@ async function serve(request, db, now = Date.now(), get = fetch) {
     expected: times.length + missing.length, missing, stale, unnamed,
     oldest: times.length ? new Date(Math.min(...times)).toISOString() : null};
   const base = {weekStart:week, coverage};
-  if (status) return reply({...base,version:"4.0.0-dev"});
+  if (status) return reply({...base,version:"4.0.0-dev.2",source:"SOURCE"});
   if (!times.length) return reply({...base,error:"SYNC_PENDING"},503);
   if (catalog) {
     const q = key(u.searchParams.get("q") || "");
@@ -196,6 +196,7 @@ function source(env) {
 
 export default {
   async fetch(request, env) {
+    if (!env.SOURCE) return reply({error:"SOURCE_NOT_BOUND"},503);
     try { return await serve(request,env.DB,Date.now(),source(env)); }
     catch (e) {
       console.error(e.message);
