@@ -1,0 +1,1 @@
+{"name":"nothing-schedule-stats","private":true,"type":"module","scripts":{"test":"node --test *.test.mjs","deploy":"wrangler deploy","smoke":"wrangler deploy --dry-run --outdir dist && node smoke.mjs"},"dependencies":{"jose":"6.3.1"},"devDependencies":{"miniflare":"5.20261217.1","wrangler":"4.177.0"}}

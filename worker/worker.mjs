@@ -183,7 +183,7 @@ function reply(body, status = 200) {
   return Response.json(body, {status, headers});
 }
 
-async function serve(request, db, now = Date.now(), get = fetch, readOnly = false) {
+async function serve(request, db, now = Date.now(), get = fetch, readOnly = false, onWeek = null) {
   const u = new URL(request.url);
   const path = u.pathname.replace(/\/+$/, "") || "/";
   if (request.method === "OPTIONS") return reply({});
@@ -275,17 +275,29 @@ async function serve(request, db, now = Date.now(), get = fetch, readOnly = fals
     if (next && lessons.length)
       lessons = lessons.filter(l => l.date === lessons[0].date && l.start === lessons[0].start);
   } else if (path !== "/teacher/week") lessons = lessons.filter(l => l.date === target);
+  if (path === "/teacher/week" && lessons.length && !readOnly) onWeek?.(lessons[0].teacher);
   return reply({...base,id,lessons});
 }
 
 function source(env) {
-  return (url, init) => env.SOURCE.fetch(new Request(url, init));
+  return (url, init) => {
+    const req = new Request(url, init);
+    req.headers.set("X-NS-Internal","1");
+    return env.SOURCE.fetch(req);
+  };
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (!env.SOURCE) return reply({error:"SOURCE_NOT_BOUND"},503);
-    try { return await serve(request,env.DB,Date.now(),source(env),env.PREVIEW_READ_ONLY==="1"); }
+    const onWeek = label => {
+      const ip=request.headers.get("CF-Connecting-IP");
+      if (!ip || !env.STATS || !ctx || request.headers.has("X-NS-Internal") ||
+          request.headers.get("DNT")==="1" || request.headers.get("Sec-GPC")==="1") return;
+      ctx.waitUntil(Promise.resolve().then(()=>env.STATS.record({category:"teacher",label,ip}))
+        .catch(()=>console.warn("STATS_UNAVAILABLE")));
+    };
+    try { return await serve(request,env.DB,Date.now(),source(env),env.PREVIEW_READ_ONLY==="1",onWeek); }
     catch (e) {
       console.error(e.message);
       return reply({error:"SOURCE_OR_DB_UNAVAILABLE"},503);

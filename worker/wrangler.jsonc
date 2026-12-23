@@ -2,16 +2,42 @@
   "name": "arcotel-schedule-dev",
   "main": "worker.mjs",
   "compatibility_date": "2026-09-01",
-  "services": [{ "binding": "SOURCE", "service": "arcotel-schedule" }],
-  "triggers": { "crons": ["* * * * *"] },
+  "services": [
+    {
+      "binding": "SOURCE",
+      "service": "arcotel-schedule"
+    },
+    {
+      "binding": "STATS",
+      "service": "nothing-schedule-stats"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "* * * * *"
+    ]
+  },
   "d1_databases": [
-    { "binding": "DB", "database_name": "arcotel-teachers-dev" }
+    {
+      "binding": "DB",
+      "database_name": "arcotel-teachers-dev"
+    }
   ],
   "previews": {
-    "vars": { "PREVIEW_READ_ONLY": "1" },
-    "services": [{ "binding": "SOURCE", "service": "arcotel-schedule" }],
+    "vars": {
+      "PREVIEW_READ_ONLY": "1"
+    },
+    "services": [
+      {
+        "binding": "SOURCE",
+        "service": "arcotel-schedule"
+      }
+    ],
     "d1_databases": [
-      { "binding": "DB", "database_id": "cc8305a5-4fc4-4ea0-b6ed-4eed620dacc6" }
+      {
+        "binding": "DB",
+        "database_id": "cc8305a5-4fc4-4ea0-b6ed-4eed620dacc6"
+      }
     ]
   }
 }

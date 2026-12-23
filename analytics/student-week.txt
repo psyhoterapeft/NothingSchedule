@@ -1,0 +1,10 @@
+if(path==="/week"){
+  const ip=request.headers.get("CF-Connecting-IP");
+  if(env.STATS && ctx && ip && env.PREVIEW_READ_ONLY!=="1" &&
+     !request.headers.has("X-NS-Internal") && request.headers.has("User-Agent") &&
+     request.headers.get("DNT")!=="1" && request.headers.get("Sec-GPC")!=="1"){
+    ctx.waitUntil(Promise.resolve().then(()=>env.STATS.record({category:"group",label:g.name,ip}))
+      .catch(()=>console.warn("STATS_UNAVAILABLE")));
+  }
+  return json(week,200,headers());
+}
