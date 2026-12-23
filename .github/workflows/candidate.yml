@@ -1,0 +1,82 @@
+name: Private Android candidate
+on:
+  push:
+    branches: [candidate-4-0-0-17]
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: v4.0.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Validate release version
+        shell: bash
+        run: |
+          version=$(sed -n "s/.*versionName '\\([^']*\\)'.*/\\1/p" app/build.gradle)
+          test "v$version" = "$RELEASE_TAG"
+          test "$(cat LICENSE)" = "$(cat app/src/main/assets/LICENSE)"
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+          log-accepted-android-sdk-licenses: false
+      - name: Test
+        run: bash gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug
+      - name: Build and verify signed APK
+        shell: bash
+        env:
+          SIGNING_KEY_BASE64: ${{ secrets.ANDROID_SIGNING_KEY_BASE64 }}
+          NOTHING_SCHEDULE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$SIGNING_KEY_BASE64" && test -n "$NOTHING_SCHEDULE_KEYSTORE_PASSWORD"
+          export NOTHING_SCHEDULE_KEYSTORE="$RUNNER_TEMP/nothing-schedule.p12"
+          umask 077
+          trap 'rm -f "$NOTHING_SCHEDULE_KEYSTORE"' EXIT
+          printf '%s' "$SIGNING_KEY_BASE64" | base64 --decode > "$NOTHING_SCHEDULE_KEYSTORE"
+          bash gradlew --no-daemon :app:assembleRelease
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/NothingSchedule-${RELEASE_TAG#v}.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "dist/NothingSchedule-${RELEASE_TAG#v}.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs dist/*.apk | grep -F 'certificate SHA-256 digest: cd4c5f22f0cf287d5bd2ac06bfb199142e496509918cfec0d486025bfc30ca0b'
+          sha256sum dist/*.apk
+          cat > "$RUNNER_TEMP/recipient.pem" <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIIEMzCCApugAwIBAgIUWiJ5Qrs6srPAIR2BVmhc3GkyCAgwDQYJKoZIhvcNAQEL
+          BQAwKTEnMCUGA1UEAwweTm90aGluZ1NjaGVkdWxlIGxvY2FsIGRlbGl2ZXJ5MB4X
+          DTI2MTIyMzEzMjkxM1oXDTI2MTIyNTEzMjkxM1owKTEnMCUGA1UEAwweTm90aGlu
+          Z1NjaGVkdWxlIGxvY2FsIGRlbGl2ZXJ5MIIBojANBgkqhkiG9w0BAQEFAAOCAY8A
+          MIIBigKCAYEAphlLKt2/GCffVsdeXlOoE1PGb+2ygJaCra9H9sFK0789Ls0qWic/
+          ZzFpU/6Q+yrf5tff3oOyGiTYI3CJqmah3hoco3QXwT70H1nbFP3KujpWohTeM7f1
+          tdhq5n7G4yKOAWN3nFdLDnYXKYhsjPeDhMQwFOT4SErCcjcPXQVofilcccYcHQ2p
+          zzRASL8KNvgukNtCkwQBlbQcqoHlH9BKNMuaiQ7hQL9khvnqLuwjrjpCABgV76nW
+          H6MgadpsIdRST2yObOgxRKoyKb91Yua1OP+6aZwWC3+Bvr4ErWlQccRYJwrH2CIT
+          itgRyLKqxQmfFadr/PgX5R/+hymQSuk63ReEk6Cprr5DPipG1+Oc3+lukNVL4kfr
+          ey8c67sp1GcWjj2UuXNL+5Z2k/6HDmjmvDFSvfw8ci491rO0T+I0aKEpe7yC6p32
+          sTEOybclU6RagVIp/ipQhcHMhAM8z0fQD11qFUYREjuP483YM4GblfK5d81nbCDk
+          X4Vnf8ZclEjpAgMBAAGjUzBRMB0GA1UdDgQWBBR8mFKg+mevHUIcMnuEQjfnaTgB
+          TjAfBgNVHSMEGDAWgBR8mFKg+mevHUIcMnuEQjfnaTgBTjAPBgNVHRMBAf8EBTAD
+          AQH/MA0GCSqGSIb3DQEBCwUAA4IBgQBVWcDrBr79Aa+th1NTcNN2Th08zr+ZgKyu
+          8U6PtdNvEZHN+4uTs238gCyLeOBuzsCJYcOZYIbK9XDsC4ECgxFT3tpnr+jJ4tYt
+          CM3+tan+b8olOOSMkfP7P1nokfWJMvz12YyfQvdiMkSLOIzTIytqe8BirvXWSr67
+          851Wii0xrUmHRpnYBW32TWkmGtAmrIBTNHiAZyQxSxEphyhu5CmaD52zx/t8xI7w
+          wSTQoX4zcAeDCj9LD+CaaVWYJFuqFJ/freZXLzjmdzanDPf3QTu0ddENKNtyvNMC
+          VZ5f7YQEuy45TU3pMps4b35ezD+HoI9Z0oWc6aLAKIBq56xtWddVK70RmSzRSuL9
+          7xLrbR+5JmDMRJc3/Y1kqOKFeWOaSa36/XZnck67N44wfIG/gf89KPJTx/QYBpAv
+          RDV75md9ZCozsHUEdcpVr56ggbX6llJBpFeF+D4D3S5UdGK/TqY2NT30oqy3uJX/
+          3+jmtFlK96v5wOu4i7gj3onFQ1Ui2yY=
+          -----END CERTIFICATE-----
+          PEM
+          openssl cms -encrypt -binary -aes-256-cbc -in dist/NothingSchedule-4.0.0.apk -outform DER -out candidate.cms "$RUNNER_TEMP/recipient.pem"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: encrypted-candidate
+          path: candidate.cms
+          retention-days: 1
+          if-no-files-found: error
