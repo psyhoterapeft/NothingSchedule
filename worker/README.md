@@ -2,7 +2,7 @@
 
 [Развернуть тестовый Worker в Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/psyhoterapeft/NothingSchedule/tree/teacher-api-dev/worker)
 
-Открой ссылку в браузере, подключи GitHub и выбери отдельный проект arcotel-schedule-dev. Мастер может создать новый репозиторий из этой папки. Проверь привязку D1 под именем DB и триггер каждую минуту. Таблица создаётся первым запуском Cron. Существующий arcotel-schedule нужен для получения данных, его нельзя заменять этим Worker.
+Открой ссылку в браузере, подключи GitHub и выбери отдельный проект arcotel-schedule-dev. Мастер может создать новый репозиторий из этой папки. Для ручной установки замени содержимое worker.js кодом из mobile.txt. Добавь Service binding с именем SOURCE для существующего Worker arcotel-schedule (Production). Флаг global_fetch_strictly_public не требуется. Проверь привязку D1 под именем DB и триггер каждую минуту. Таблица создаётся первым запуском Cron. Существующий arcotel-schedule нужен для получения данных, его нельзя заменять этим Worker.
 
 После запуска открой /sync/status на новом домене. До первого запуска возможен ответ 503 SYNC_PENDING. Затем coverage.available должен расти до 47. Проверь /teachers, скопируй id из ответа и передай его в /teacher/week?id=... с URL-кодированием. Для остановки сбора отключи Cron у тестового Worker.
 

@@ -190,15 +190,20 @@ async function serve(request, db, now = Date.now(), get = fetch) {
   return reply({...base,id,lessons});
 }
 
+function source(env) {
+  return (url, init) => env.SOURCE.fetch(new Request(url, init));
+}
+
 export default {
   async fetch(request, env) {
-    try { return await serve(request,env.DB); }
+    try { return await serve(request,env.DB,Date.now(),source(env)); }
     catch (e) {
       console.error(e.message);
       return reply({error:"SOURCE_OR_DB_UNAVAILABLE"},503);
     }
   },
   async scheduled(event, env) {
-    await sync(env.DB, event.scheduledTime);
+    if (!env.SOURCE) throw Error("Bind SOURCE to arcotel-schedule");
+    await sync(env.DB, event.scheduledTime,source(env));
   }
 };

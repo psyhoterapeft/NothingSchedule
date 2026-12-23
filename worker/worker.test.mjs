@@ -22,12 +22,14 @@ async function fixture(t, source = () => [row]) {
     },
     batch(items) {return items.map(q=>q.all());}
   };
-  const savedFetch = globalThis.fetch;
+
   t.mock.method(Date,"now",()=>now);
-  t.after(()=>{globalThis.fetch=savedFetch;sqlite.close();});
+  t.after(()=>{sqlite.close();});
   let clock = now;
   const requests = [];
-  globalThis.fetch = async url => {
+  const SOURCE = {async fetch(request) {
+    assert.ok(request instanceof Request);
+    const url = request.url;
     const u = new URL(url);
     requests.push(u);
     const week = u.searchParams.get("date");
@@ -35,13 +37,13 @@ async function fixture(t, source = () => [row]) {
     if (!Array.isArray(rows)) return rows;
     return Response.json(rows.map(r=>({...r,date:week})),{headers:{
       "X-Schedule-Fetched-At":new Date(clock).toISOString(),"X-Schedule-Stale":"false"}});
-  };
+  }};
   async function run(m) {
     clock = now + m*minute;
-    return worker.scheduled({scheduledTime:clock},{DB});
+    return worker.scheduled({scheduledTime:clock},{DB,SOURCE});
   }
   async function api(path, expected=200) {
-    const res = await worker.fetch(new Request("https://test.invalid"+path),{DB});
+    const res = await worker.fetch(new Request("https://test.invalid"+path),{DB,SOURCE});
     assert.equal(res.status,expected);
     return res.json();
   }
