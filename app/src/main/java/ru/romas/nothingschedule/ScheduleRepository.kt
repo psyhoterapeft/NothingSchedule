@@ -218,7 +218,9 @@ object ScheduleRepository {
             val time = reply.fetchedAt?.let { Instant.parse(it).toEpochMilli() } ?: System.currentTimeMillis()
             val parsed = parse(JSONArray(reply.body), monday, time)
             val before = week(context, group, monday)
-            if (reply.stale && before != null && (before.updatedAt > time || (group.isTeacher && parsed.lessons.isEmpty() && before.lessons.isNotEmpty()))) {
+            val keepTeacherCache = group.isTeacher && before != null && before.lessons.isNotEmpty() &&
+                (parsed.lessons.isEmpty() || !offline(context,group,monday))
+            if (reply.stale && before != null && (before.updatedAt > time || keepTeacherCache)) {
                 store.edit().putBoolean("failed_$key", true).apply()
                 RoomScheduleCache.failed(context,key)
                 return true

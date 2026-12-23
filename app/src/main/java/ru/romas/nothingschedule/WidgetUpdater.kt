@@ -78,11 +78,7 @@ object WidgetUpdater {
         WidgetRefreshFeedback.phase(id)?.let { phase ->
             setLabel(theme,views,R.id.widget_refresh,phase.glyph)
             views.setContentDescription(R.id.widget_refresh,phase.description)
-            if (group?.isTeacher == true && (offline || stale)) {
-            status = "Данные неполные"
-            if (primary == null) subject = "Проверьте расписание"
-        }
-        setLabel(theme,views,R.id.widget_status,phase.label)
+            setLabel(theme,views,R.id.widget_status,phase.label)
         }
         GlanceWidgetRenderer.publish(context,manager,id,views,width,height)
     }
@@ -128,11 +124,10 @@ object WidgetUpdater {
             status = (if (offline) "Офлайн" else "Кэш") + " · " +
                 if (primary == null) groupName else if (day.current.isEmpty()) "Далее" else "Идёт"
         }
-        if (size != Size.FULL && groupName.isNotEmpty() && !status.contains(groupName)) status = "$groupName · $status"
         if (group?.isTeacher == true && (offline || stale)) {
             status = "Данные неполные"
             if (primary == null) subject = "Проверьте расписание"
-        }
+        } else if (size != Size.FULL && groupName.isNotEmpty() && !status.contains(groupName)) status = "$groupName · $status"
         setLabel(theme,views,R.id.widget_status,if (theme.index == 0) status.uppercase(Schedule.RU) else status)
         setLabel(theme,views,R.id.widget_subject,subject)
         views.setContentDescription(R.id.widget_subject, originalSubject ?: subject)
@@ -159,17 +154,13 @@ object WidgetUpdater {
             val followingText = if (following == null) "" else "Далее  " +
                 (if (day.dateOf(following) == day.date) "" else Schedule.SHORT_DAYS[following.day - 1] + " ") +
                 following.startTime() + "  ·  " + SubjectNames.display(following.subject, true)
-            val updatedText = if (offline) (if (day.available()) "Офлайн · из кэша" else "") else if (stale) "Данные старше суток" else ""
+            val updatedText = if (group?.isTeacher == true && (offline || stale)) "Возможны изменения" else if (offline) (if (day.available()) "Офлайн · из кэша" else "") else if (stale) "Данные старше суток" else ""
             text(theme,views,R.id.widget_following,followingText)
             if (size == Size.WIDE && followingText.isNotEmpty() && updatedText.isNotEmpty()) {
                 // Keep the 4×2 layout to one bottom line; move freshness into the status line.
                 val freshness = if (offline) "офлайн" else "кэш"
-                val compactStatus = "$status · $freshness"
-                if (group?.isTeacher == true && (offline || stale)) {
-            status = "Данные неполные"
-            if (primary == null) subject = "Проверьте расписание"
-        }
-        setLabel(theme,views,R.id.widget_status,if (theme.index == 0) compactStatus.uppercase(Schedule.RU) else compactStatus)
+                val compactStatus = if (group?.isTeacher == true) status else "$status · $freshness"
+                setLabel(theme,views,R.id.widget_status,if (theme.index == 0) compactStatus.uppercase(Schedule.RU) else compactStatus)
                 text(theme,views,R.id.widget_updated,"")
             } else {
                 text(theme,views,R.id.widget_updated,updatedText)

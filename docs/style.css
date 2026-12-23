@@ -14,3 +14,15 @@ html[data-theme=aleksey] .glyph-1{font-family:ui-monospace,monospace;font-style:
 html[data-theme=aleksey] .glyph-2{font-family:sans-serif;font-weight:400}
 html[data-theme=aleksey] .glyph-3{font-family:Georgia,serif;font-style:italic;font-weight:900}
 html[data-theme=aleksey] .glyph-4{font-family:ui-monospace,monospace;font-weight:400}
+
+[hidden]{display:none!important}
+#roles{width:min(92vw,420px);max-height:88dvh;overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:26px;padding:22px}
+#roles::backdrop{background:#000b}
+#roles h2{font-size:30px;margin:12px 0}
+#roles button,#roles input,#profile,#peek,#return-profile,#lookup{font:inherit;width:100%;text-align:left;color:var(--ink);background:var(--bg);border:1px solid var(--line);padding:14px;border-radius:16px;margin:4px 0}
+#roles #role-buttons button{font-size:20px;font-weight:600;padding:20px}
+#roles #staff-results{max-height:36dvh;overflow:auto}
+#roles #staff-hint,#role-hint{color:var(--muted);margin:10px 0}
+#roles #cancel-role,#roles #staff-back{background:transparent;text-align:center}
+#profile,#return-profile{color:var(--accent)}
+.datebar button:disabled{opacity:.3}

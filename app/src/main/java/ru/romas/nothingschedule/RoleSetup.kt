@@ -55,7 +55,7 @@ internal fun RoleSetup(activity: MainActivity, cancel: (() -> Unit)? = null) {
 private fun searchKey(name: String) = name.lowercase().filterNot { it.isWhitespace() || it == '.' }
 
 @Composable
-internal fun TeacherPicker(activity: MainActivity, initial: String = "", onDismiss: () -> Unit,
+internal fun TeacherPicker(activity: android.content.Context, initial: String = "", onDismiss: () -> Unit,
                            select: (StudyGroup) -> Unit) {
     var query by rememberSaveable { mutableStateOf(initial) }
     var attempt by remember { mutableIntStateOf(0) }

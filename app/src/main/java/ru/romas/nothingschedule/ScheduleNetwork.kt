@@ -48,7 +48,9 @@ internal object ScheduleNetwork {
         val response = read(staff.teacherWeek(id,date.toString()))
         val data = org.json.JSONObject(response.body)
         require(data.getString("id") == id && data.getString("weekStart") == Schedule.monday(date).toString())
-        val partial = !data.getJSONObject("coverage").getBoolean("complete")
+        val coverage = data.getJSONObject("coverage")
+        val partial = !coverage.getBoolean("complete") || (data.getJSONArray("lessons").length() == 0 &&
+            coverage.optInt("unnamed",0) > 0)
         return response.copy(body=data.getJSONArray("lessons").toString(),stale=response.stale || partial)
     }
     internal fun read(response: Response<ResponseBody>): Reply {
