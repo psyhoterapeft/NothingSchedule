@@ -1,0 +1,23 @@
+{
+  "name": "arcotel-schedule-dev",
+  "main": "worker/worker.mjs",
+  "compatibility_date": "2026-09-01",
+  "services": [
+    {
+      "binding": "SOURCE",
+      "service": "arcotel-schedule"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "* * * * *"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "arcotel-teachers-dev"
+    }
+  ],
+  "workers_dev": true
+}
