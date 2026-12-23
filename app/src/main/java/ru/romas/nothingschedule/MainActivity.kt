@@ -234,7 +234,8 @@ class MainActivity : ComponentActivity() {
         refresh(false)
     }
     fun moveWeek(change: Int) {
-        val updated = (weekOffset+change).coerceIn(-51,52)
+        val updated = if (displayedGroup()?.isTeacher == true) (weekOffset+change).coerceIn(0,1)
+            else (weekOffset+change).coerceIn(-51,52)
         if (updated == weekOffset) return
         weekOffset = updated
         val today = Schedule.now().toLocalDate()

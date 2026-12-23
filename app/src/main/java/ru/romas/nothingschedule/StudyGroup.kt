@@ -7,6 +7,7 @@ class StudyGroup(
     @JvmField val id: String, @JvmField val name: String, @JvmField val programId: String,
     @JvmField val program: String, @JvmField val subgroup: String
 ) {
+    val isTeacher get() = id.startsWith("teacher:")
     fun withSubgroup(value: String) = StudyGroup(id, name, programId, program, value)
     fun key() = "${id}_$subgroup"
     fun label() = name + if (subgroup.isEmpty()) "" else " · подгруппа $subgroup"
@@ -33,7 +34,16 @@ class StudyGroup(
         @JvmStatic fun widgetOverride(context: Context, id: Int): StudyGroup? = read(context, "widget_$id")
         @JvmStatic fun widget(context: Context, id: Int): StudyGroup? = widgetOverride(context, id) ?: primary(context)
         @JvmStatic fun setWidget(context: Context, id: Int, group: StudyGroup?) = set(context, "widget_$id", group)
-        @JvmStatic fun select(context: Context, group: StudyGroup?) = set(context, "primary", group)
+        fun roleChosen(context: Context) = prefs(context).getBoolean("role_v4", false)
+        fun saved(context: Context, teacher: Boolean): StudyGroup? =
+            primary(context)?.takeIf { it.isTeacher == teacher } ?:
+                read(context, if (teacher) "last_teacher" else "last_student")
+
+        @JvmStatic fun select(context: Context, group: StudyGroup?) {
+            primary(context)?.let { set(context, if (it.isTeacher) "last_teacher" else "last_student", it) }
+            set(context, "primary", group)
+            prefs(context).edit().putBoolean("role_v4", group != null).apply()
+        }
 
         private fun read(context: Context, key: String): StudyGroup? {
             val store = prefs(context)

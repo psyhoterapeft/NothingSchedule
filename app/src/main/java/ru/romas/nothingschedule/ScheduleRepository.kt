@@ -218,7 +218,7 @@ object ScheduleRepository {
             val time = reply.fetchedAt?.let { Instant.parse(it).toEpochMilli() } ?: System.currentTimeMillis()
             val parsed = parse(JSONArray(reply.body), monday, time)
             val before = week(context, group, monday)
-            if (reply.stale && before != null && before.updatedAt > time) {
+            if (reply.stale && before != null && (before.updatedAt > time || (group.isTeacher && parsed.lessons.isEmpty() && before.lessons.isNotEmpty()))) {
                 store.edit().putBoolean("failed_$key", true).apply()
                 RoomScheduleCache.failed(context,key)
                 return true
@@ -258,7 +258,11 @@ object ScheduleRepository {
             val number = row.optInt("number", -1)
             val (start,end) = BellSchedule.resolve(date,number,row.optString("start", ""),row.optString("end", ""))
             val lesson = Schedule.Lesson(date.dayOfWeek.value, number, start, end, subject,
-                row.optString("teacher", ""), row.optString("room", ""), row.optString("type", ""))
+                row.optString("teacher", ""), row.optString("room", ""), row.optString("type", ""),
+                row.optJSONArray("groups")?.let { names ->
+                    val label = (0 until names.length()).joinToString(", ") { names.getString(it) }
+                    if (row.isNull("subgroup")) label else label + " · подгр. " + row.getString("subgroup")
+                }.orEmpty())
             lessons[lesson.signature() + "/" + row.optString("subgroup", "")] = lesson
         }
         return Schedule.Week(monday, lessons.values.toList(), updated)

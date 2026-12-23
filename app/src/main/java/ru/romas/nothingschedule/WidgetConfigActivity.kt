@@ -84,10 +84,10 @@ class WidgetConfigActivity : ComponentActivity() {
                     ScheduleText("Виджет "+size.label,36,true)
                     ComposeWidgetPreview(size,if(selected<0)theme.index else ThemeCatalog.normalize(selected))
                     Spacer(Modifier.height(6.dp))
-                    ScheduleAction(group?.label()?:"Группа · основная",modifier=Modifier.fillMaxWidth()) {
+                    ScheduleAction(group?.label()?:"Основное расписание",modifier=Modifier.fillMaxWidth()) {
                         GroupPicker.show(this@WidgetConfigActivity,ui){group=it}
                     }
-                    if(group!=null) ScheduleAction("Использовать основную группу",modifier=Modifier.fillMaxWidth()){group=null}
+                    if(group!=null) ScheduleAction("Использовать основное расписание",modifier=Modifier.fillMaxWidth()){group=null}
                     ScheduleAction(if(selected<0)"Тема · Как в приложении"else"Тема · "+ThemeCatalog.NAMES[ThemeCatalog.normalize(selected)],
                         modifier=Modifier.fillMaxWidth()) {
                         ConfigurationScreen.chooseWidgetTheme(this@WidgetConfigActivity,ui,selected){selected=it}

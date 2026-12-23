@@ -78,7 +78,11 @@ object WidgetUpdater {
         WidgetRefreshFeedback.phase(id)?.let { phase ->
             setLabel(theme,views,R.id.widget_refresh,phase.glyph)
             views.setContentDescription(R.id.widget_refresh,phase.description)
-            setLabel(theme,views,R.id.widget_status,phase.label)
+            if (group?.isTeacher == true && (offline || stale)) {
+            status = "Данные неполные"
+            if (primary == null) subject = "Проверьте расписание"
+        }
+        setLabel(theme,views,R.id.widget_status,phase.label)
         }
         GlanceWidgetRenderer.publish(context,manager,id,views,width,height)
     }
@@ -125,6 +129,10 @@ object WidgetUpdater {
                 if (primary == null) groupName else if (day.current.isEmpty()) "Далее" else "Идёт"
         }
         if (size != Size.FULL && groupName.isNotEmpty() && !status.contains(groupName)) status = "$groupName · $status"
+        if (group?.isTeacher == true && (offline || stale)) {
+            status = "Данные неполные"
+            if (primary == null) subject = "Проверьте расписание"
+        }
         setLabel(theme,views,R.id.widget_status,if (theme.index == 0) status.uppercase(Schedule.RU) else status)
         setLabel(theme,views,R.id.widget_subject,subject)
         views.setContentDescription(R.id.widget_subject, originalSubject ?: subject)
@@ -157,7 +165,11 @@ object WidgetUpdater {
                 // Keep the 4×2 layout to one bottom line; move freshness into the status line.
                 val freshness = if (offline) "офлайн" else "кэш"
                 val compactStatus = "$status · $freshness"
-                setLabel(theme,views,R.id.widget_status,if (theme.index == 0) compactStatus.uppercase(Schedule.RU) else compactStatus)
+                if (group?.isTeacher == true && (offline || stale)) {
+            status = "Данные неполные"
+            if (primary == null) subject = "Проверьте расписание"
+        }
+        setLabel(theme,views,R.id.widget_status,if (theme.index == 0) compactStatus.uppercase(Schedule.RU) else compactStatus)
                 text(theme,views,R.id.widget_updated,"")
             } else {
                 text(theme,views,R.id.widget_updated,updatedText)

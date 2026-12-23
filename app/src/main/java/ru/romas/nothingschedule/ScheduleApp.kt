@@ -57,14 +57,8 @@ internal fun ScheduleApp(activity: MainActivity, state: ScreenState) {
             Column(Modifier.fillMaxSize().then(background).safeDrawingPadding()) {
                 when {
                     r.welcomeUntil != 0L -> WelcomePage(activity,r.welcomeUntil)
-                    r.primary == null -> {
-                        Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center) {
-                            ScheduleText("Расписание АКТ",40,true)
-                            Spacer(Modifier.height(12.dp))
-                            ScheduleText("Выберите учебную группу, чтобы увидеть свои занятия.",18,muted=true)
-                            Spacer(Modifier.height(24.dp))
-                            ScheduleAction("Выбрать группу",true,Modifier.fillMaxWidth(),activity::chooseInitialGroup)
-                        }
+                    !StudyGroup.roleChosen(activity) || r.primary == null -> {
+                        RoleSetup(activity)
                     }
                     else -> {
                         Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {

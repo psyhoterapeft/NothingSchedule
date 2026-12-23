@@ -22,11 +22,18 @@ internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
     val data=state.schedule
     val group=r.group ?: return
     var detail by remember(r.group.key(),r.tab,r.weekOffset,r.weekDay) { mutableStateOf<Schedule.Lesson?>(null) }
+    var staffQuery by remember { mutableStateOf<String?>(null) }
+    staffQuery?.let { name ->
+        TeacherPicker(activity,initial=name,onDismiss={staffQuery=null}) {
+            staffQuery=null
+            activity.showGroup(it,false)
+        }
+    }
     var detailDate by remember { mutableStateOf<LocalDate?>(null) }
     var detailGap by remember { mutableIntStateOf(0) }
     fun open(lesson: Schedule.Lesson,date: LocalDate,gap: Int) { detail=lesson; detailDate=date; detailGap=gap }
     ScheduleText(group.label() + if (r.tab!=2 && data!=null) " · "+data.selected.format(Schedule.DATE) else "",12,muted=true,numeric=true)
-    if (r.temporary) ScheduleAction("Вернуться к своей группе",modifier=Modifier.fillMaxWidth()) { activity.showGroup(null,false) }
+    if (r.temporary) ScheduleAction("Вернуться к своему расписанию",modifier=Modifier.fillMaxWidth()) { activity.showGroup(null,false) }
     ScheduleText(listOf("Сегодня","Завтра","Неделя")[r.tab.coerceIn(0,2)],if(theme.isMikhail())36 else if(theme.index==2)40 else 47,true)
     Spacer(Modifier.height(9.dp))
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
@@ -42,10 +49,11 @@ internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
     val day=data.day
     if(r.tab==2) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            ScheduleAction("‹",modifier=Modifier.width(48.dp)) { activity.moveWeek(-1) }
+            if (group.isTeacher && r.weekOffset == 0) Spacer(Modifier.width(48.dp))
+            else ScheduleAction("‹",modifier=Modifier.width(48.dp)) { activity.moveWeek(-1) }
             ScheduleText(data.monday.format(Schedule.DATE)+" – "+data.monday.plusDays(6).format(Schedule.DATE),14,
                 numeric=true,modifier=Modifier.weight(1f),align=TextAlign.Center)
-            if(r.weekOffset<52) ScheduleAction("›",modifier=Modifier.width(48.dp)) { activity.moveWeek(1) }
+            if(r.weekOffset < (if (group.isTeacher) 1 else 52)) ScheduleAction("›",modifier=Modifier.width(48.dp)) { activity.moveWeek(1) }
             else Spacer(Modifier.width(48.dp))
         }
         Spacer(Modifier.height(8.dp))
@@ -59,7 +67,9 @@ internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
         }
         Spacer(Modifier.height(16.dp))
     }
+    val uncertain = group.isTeacher && (data.offline || data.stale)
     val message=when {
+        uncertain -> "Данные неполные или устарели · возможны изменения"
         r.refreshing -> if(day.available()) "Обновляем расписание…" else "Загружаем расписание…"
         data.offline -> if(day.available()) "Офлайн · показано сохранённое расписание" else "Связь с расписанием недоступна"
         data.stale -> "Данные старше суток"
@@ -72,6 +82,10 @@ internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
             ScheduleText(if(data.selected.isAfter(data.today)) "Расписание появится, когда его опубликует колледж." else
                 "Чтобы загрузить актуальные данные, нажмите кнопку обновления.",14,muted=true)
         }
+        return
+    }
+    if (uncertain && day.lessons.isEmpty()) {
+        ScheduleCard(Modifier.fillMaxWidth()) { ScheduleText("Не все данные получены",20,true) }
         return
     }
     if(r.tab==0) {
@@ -196,7 +210,14 @@ internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
                     }
                     if(lesson.type.isNotEmpty()) ScheduleText(lesson.type,15,muted=true)
                     if(lesson.room.isNotEmpty()) DetailLine("Кабинет",lesson.room)
-                    if(lesson.teacher.isNotEmpty()) DetailLine("Преподаватель",lesson.teacher)
+                    if (lesson.audience.isNotEmpty()) DetailLine("Группы",lesson.audience)
+                    else if(lesson.teacher.isNotEmpty()) {
+                        DetailLine("Преподаватель",lesson.teacher)
+                        ScheduleAction("Открыть расписание") {
+                            detail = null
+                            staffQuery=lesson.teacher.substringBefore(" ")
+                        }
+                    }
                     if(lesson.timed()) DetailLine("Продолжительность",Schedule.duration((lesson.end-lesson.start).toLong()))
                     if(detailGap>0) DetailLine("Перемена до пары",Schedule.duration(detailGap.toLong()))
                 }
