@@ -11,6 +11,10 @@ import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
 internal interface ScheduleApi {
+    @Streaming @GET("teachers")
+    suspend fun teachers(@Query("date") date: String): Response<ResponseBody>
+    @Streaming @GET("teacher/week")
+    suspend fun teacherWeek(@Query("id") id: String, @Query("date") date: String): Response<ResponseBody>
     @Streaming @GET("groups")
     suspend fun groups(): Response<ResponseBody>
     @Streaming @GET("health")
@@ -31,11 +35,34 @@ internal object ScheduleNetwork {
     private val api = Retrofit.Builder()
         .baseUrl("https://arcotel-schedule.hoken0729.workers.dev/")
         .client(http).build().create(ScheduleApi::class.java)
-    data class Reply(val body: String, val fetchedAt: String?, val stale: Boolean)
+    private val staff = Retrofit.Builder()
+        .baseUrl("https://arcotel-schedule-dev.hoken0729.workers.dev/")
+        .client(http).build().create(ScheduleApi::class.java)
+    suspend fun teachers(date: LocalDate) = read(staff.teachers(date.toString()))
+    data class Reply(val body: String, val fetchedAt: String?, val stale: Boolean, val progress: String = "")
     suspend fun groups() = read(api.groups())
     suspend fun health() = read(api.health())
-    suspend fun week(group: StudyGroup, date: LocalDate) =
-        read(api.week(group.id, date.toString(), group.subgroup.ifEmpty { null }))
+    suspend fun week(group: StudyGroup, date: LocalDate): Reply {
+        if (!group.isTeacher) return read(api.week(group.id, date.toString(), group.subgroup.ifEmpty { null }))
+        val id = group.id.removePrefix("teacher:")
+        val response = read(staff.teacherWeek(id,date.toString()))
+        val data = org.json.JSONObject(response.body)
+        require(data.getString("id") == id && data.getString("weekStart") == Schedule.monday(date).toString())
+        val coverage = data.getJSONObject("coverage")
+        val partial = !coverage.getBoolean("complete") || (data.getJSONArray("lessons").length() == 0 &&
+            coverage.optInt("unnamed",0) > 0)
+        val progress = when(data.optString("state")) {
+            "collecting" -> "Собираем расписание · " + coverage.optInt("available") + " из " +
+                coverage.optInt("expected") + " групп"
+            "empty" -> "За эту неделю пока нет занятий в расписании колледжа"
+            "no_archive" -> "За эту неделю архив не сохранился"
+            "archive" -> if (partial) "Архив · есть пропуски" else "Архив расписания"
+            "stale" -> "Не все группы удалось обновить"
+            else -> ""
+        }
+        return response.copy(body=data.getJSONArray("lessons").toString(),stale=response.stale || partial,
+            progress=progress)
+    }
     internal fun read(response: Response<ResponseBody>): Reply {
         if (!response.isSuccessful || response.code() != 200) {
             response.errorBody()?.close()

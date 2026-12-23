@@ -9,7 +9,7 @@ object Preferences {
     @JvmStatic fun acceptWelcome(context: Context) = appearance(context).edit().putBoolean("welcome_accepted", true).apply()
     @JvmStatic fun theme(context: Context) = ThemeCatalog.normalize(appearance(context).getInt("theme", 0))
     @JvmStatic fun setTheme(context: Context, theme: Int) = appearance(context).edit().putInt("theme", theme).apply()
-    @JvmStatic fun widgetTheme(context: Context, id: Int) = appearance(context).getInt("widget_theme_$id", -1)
+    @JvmStatic fun widgetTheme(context: Context, id: Int) = appearance(context).getInt("widget_theme_$id", -1).let { if (it < 0) -1 else ThemeCatalog.normalize(it) }
     @JvmStatic fun setWidgetTheme(context: Context, id: Int, theme: Int) = appearance(context).edit().putInt("widget_theme_$id", theme).apply()
     @JvmStatic fun showWidgetDetails(context: Context, id: Int) = appearance(context).getBoolean("widget_details_$id", true)
     @JvmStatic fun setWidgetDetails(context: Context, id: Int, show: Boolean) = appearance(context).edit().putBoolean("widget_details_$id", show).apply()

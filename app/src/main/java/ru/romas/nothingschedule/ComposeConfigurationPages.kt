@@ -29,15 +29,31 @@ internal fun ComposeSettingsPage(activity: MainActivity,r: ScreenRequest) {
     val primary=r.primary ?: return
     ScheduleText("Настройки",41,true)
     Spacer(Modifier.height(19.dp))
-    Section("Учебная группа")
+    var chooser by remember { mutableStateOf("") }
+    if (chooser.isNotEmpty()) {
+        val mode = chooser
+        if (mode == "role") {
+            RoleSetup(activity) { chooser = "" }
+        } else {
+            TeacherPicker(activity, onDismiss = { chooser = "" }) {
+                chooser = ""
+                activity.showGroup(it,mode == "save")
+            }
+        }
+        return
+    }
+    Section(if (primary.isTeacher) "Преподаватель" else "Учебная группа")
     ScheduleText(primary.label(),20,true)
     if(primary.program.isNotEmpty()) ScheduleText(primary.program,14,muted=true)
-    FullAction("Сменить группу"){GroupPicker.show(activity,ui){activity.showGroup(it,true)}}
-    FullAction("Сменить подгруппу"){GroupPicker.subgroup(activity,ui,primary){activity.showGroup(it,true)}}
+    FullAction("Сменить роль") { chooser = "role" }
+    if (primary.isTeacher) FullAction("Выбрать преподавателя") { chooser = "save" }
+    else FullAction("Сменить группу"){GroupPicker.show(activity,ui){activity.showGroup(it,true)}}
+    if (!primary.isTeacher) FullAction("Сменить подгруппу"){GroupPicker.subgroup(activity,ui,primary){activity.showGroup(it,true)}}
+    FullAction("Расписание преподавателя") { chooser = "browse" }
     FullAction("Посмотреть другую группу"){GroupPicker.show(activity,ui){activity.showGroup(it,false)}}
     Spacer(Modifier.height(20.dp))
     Section("Оформление")
-    for(i in ThemeCatalog.NAMES.indices) {
+    for(i in ThemeCatalog.IDS) {
         ComposeThemeChoice(i,r.theme==i){activity.selectAppTheme(i)}
         Spacer(Modifier.height(7.dp))
     }

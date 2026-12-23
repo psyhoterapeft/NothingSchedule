@@ -31,7 +31,7 @@ public final class WidgetSmokeInstrumentation extends Instrumentation {
             });
             if (error.get() != null) throw error.get();
             ModernStackSmoke.check(getTargetContext(), this);
-            result.putString("stream", "\nPASS: " + ThemeCatalog.NAMES.length + " themes × 3 sizes × 2 bounds, including RemoteViews reapply, Expressive day/night palettes, Room, DataStore and 3 Glance sizes\n");
+            result.putString("stream", "\nPASS: " + ThemeCatalog.IDS.length + " themes × 3 sizes × 2 bounds, including RemoteViews reapply, Expressive day/night palettes, Room, DataStore and 3 Glance sizes\n");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable failure) {
             result.putString("stream", "\nFAIL: " + android.util.Log.getStackTraceString(failure) + "\n");
@@ -50,7 +50,7 @@ public final class WidgetSmokeInstrumentation extends Instrumentation {
         ZonedDateTime now = date.atTime(11, 25).atZone(Schedule.ZONE);
         Schedule.Week week = new Schedule.Week(Schedule.monday(date), Arrays.asList(first, second),
                 now.toInstant().toEpochMilli());
-        for (int theme = 0; theme < ThemeCatalog.NAMES.length; theme++) {
+        for (int theme : ThemeCatalog.IDS) {
             for (WidgetUpdater.Size size : WidgetUpdater.Size.values()) {
                 checkWidget(context, theme, size, size.width, size.height, week, now);
                 checkWidget(context, theme, size, size == WidgetUpdater.Size.COMPACT ? 106 : 205,
@@ -73,7 +73,7 @@ public final class WidgetSmokeInstrumentation extends Instrumentation {
 
     private void checkWidget(Context context, int theme, WidgetUpdater.Size size, int width, int height,
                              Schedule.Week week, ZonedDateTime now) {
-        String tag = ThemeCatalog.NAMES[theme] + " " + size.label + " " + width + "x" + height;
+        String tag = ThemeCatalog.NAMES.get(theme) + " " + size.label + " " + width + "x" + height;
         Schedule.Day active = new Schedule.Day(week, now.toLocalDate(), now);
         FrameLayout host = new FrameLayout(context);
         ViewGroup widget = (ViewGroup) WidgetUpdater.build(context, size, theme, active, false, width, height).apply(context, host);

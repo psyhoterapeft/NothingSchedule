@@ -37,10 +37,11 @@ object Schedule {
     }
 
     // Identity equality is intentional: a lesson belongs to a particular dated week.
-    class Lesson(
+    class Lesson @JvmOverloads constructor(
         @JvmField val day: Int, @JvmField val number: Int, start: String, end: String,
         @JvmField val subject: String, @JvmField val teacher: String,
-        @JvmField val room: String, @JvmField val type: String
+        @JvmField val room: String, @JvmField val type: String,
+        val audience: String = ""
     ) {
         @JvmField val start = parseTime(start)
         @JvmField val end = parseTime(end)
@@ -60,8 +61,9 @@ object Schedule {
         fun timed(): Boolean = start >= 0 && end > start
         fun startTime(): String = if (start < 0) "—" else formatTime(start)
         fun timeRange(): String = if (start < 0 && end < 0) "Время не указано" else startTime() + "–" + if (end < 0) "—" else formatTime(end)
-        fun meta(): String = if (room.isEmpty()) teacher else "Каб. $room" + if (teacher.isEmpty()) "" else " · $teacher"
-        fun signature(): String = "$day|$number|$start|$end|$subject|$teacher|$room|$type"
+        fun meta(): String = listOfNotNull(room.takeIf { it.isNotEmpty() }?.let { "Каб. $it" },
+            audience.ifEmpty { teacher }.takeIf { it.isNotEmpty() }).joinToString(" · ")
+        fun signature(): String = "$day|$number|$start|$end|$subject|$teacher|$room|$type|$audience"
     }
 
     class Week(@JvmField val monday: LocalDate, lessons: List<Lesson>, @JvmField val updatedAt: Long) {

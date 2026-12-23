@@ -14,7 +14,7 @@ import android.widget.TextView
 import android.widget.Toast
 
 object ProjectWelcome {
-    const val CONTACT = "@Vladeslv"
+    const val CONTACT = "@romagaz67"
     const val DURATION_MS = 5000L
     const val INVITATION = "Нашли баг, есть идея или просто хотите поделиться впечатлениями? Напишите в Telegram."
     @JvmStatic fun create(ui: ScreenUi, okay: TextView): View {

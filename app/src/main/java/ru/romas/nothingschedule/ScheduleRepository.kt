@@ -59,7 +59,7 @@ object ScheduleRepository {
     @JvmStatic fun refreshToday(context: Context, group: StudyGroup?, callback: Consumer<Boolean>) {
         val today = Schedule.now().toLocalDate()
         refresh(context, group, today) { ok ->
-            if (ok && today.dayOfWeek.value >= 6) {
+            if (ok && (group?.isTeacher == true || today.dayOfWeek.value >= 6)) {
                 refresh(context, group, Schedule.monday(today).plusWeeks(1)) { callback.accept(true) }
             } else callback.accept(ok)
         }
@@ -73,7 +73,8 @@ object ScheduleRepository {
         val app = context.applicationContext
         val monday = Schedule.monday(date)
         val key = key(group, monday)
-        enqueue(key, 5 * MINUTE, { fetch(app, group, monday, key) }, callback)
+        enqueue(key, if (group.isTeacher) MINUTE else 5 * MINUTE,
+            { fetch(app, group, monday, key) }, callback)
     }
 
     suspend fun refreshManual(context: Context, group: StudyGroup?, date: LocalDate): Boolean =
@@ -202,6 +203,9 @@ object ScheduleRepository {
         val followingWeek = week(context, group, Schedule.monday(nextDate).plusWeeks(1))
         return Schedule.Day(nextWeek, nextDate, current.now, followingWeek)
     }
+    fun progress(context: Context, group: StudyGroup, date: LocalDate): String =
+        if (group.isTeacher) prefs(context).getString("progress_" + key(group,date),"").orEmpty() else ""
+
     @JvmStatic fun offline(context: Context, group: StudyGroup?, date: LocalDate): Boolean {
         val network = context.getSystemService(ConnectivityManager::class.java)
         return (network != null && network.activeNetwork == null) ||
@@ -218,7 +222,10 @@ object ScheduleRepository {
             val time = reply.fetchedAt?.let { Instant.parse(it).toEpochMilli() } ?: System.currentTimeMillis()
             val parsed = parse(JSONArray(reply.body), monday, time)
             val before = week(context, group, monday)
-            if (reply.stale && before != null && before.updatedAt > time) {
+            if (group.isTeacher) store.edit().putString("progress_$key",reply.progress).apply()
+            val keepTeacherCache = group.isTeacher && before != null && before.lessons.isNotEmpty() &&
+                (parsed.lessons.isEmpty() || !offline(context,group,monday))
+            if (reply.stale && before != null && (before.updatedAt > time || keepTeacherCache)) {
                 store.edit().putBoolean("failed_$key", true).apply()
                 RoomScheduleCache.failed(context,key)
                 return true
@@ -227,7 +234,7 @@ object ScheduleRepository {
             val oldest = Schedule.now().toLocalDate().minusWeeks(53).toString()
             for (saved in store.all.keys) {
                 if (saved.startsWith("v3_") && saved.length >= 10 && saved.takeLast(10) < oldest) {
-                    edit.remove(saved).remove("time_$saved").remove("failed_$saved")
+                    edit.remove(saved).remove("time_$saved").remove("failed_$saved").remove("progress_$saved")
                 }
             }
             edit.apply()
@@ -241,7 +248,7 @@ object ScheduleRepository {
             true
         } catch (error: Exception) {
             Log.w("Arcotel", "Schedule refresh failed", error)
-            store.edit().putBoolean("failed_$key", true).apply()
+            store.edit().putBoolean("failed_$key", true).remove("progress_$key").apply()
             RoomScheduleCache.failed(context,key)
             false
         }
@@ -258,7 +265,11 @@ object ScheduleRepository {
             val number = row.optInt("number", -1)
             val (start,end) = BellSchedule.resolve(date,number,row.optString("start", ""),row.optString("end", ""))
             val lesson = Schedule.Lesson(date.dayOfWeek.value, number, start, end, subject,
-                row.optString("teacher", ""), row.optString("room", ""), row.optString("type", ""))
+                row.optString("teacher", ""), row.optString("room", ""), row.optString("type", ""),
+                row.optJSONArray("groups")?.let { names ->
+                    val label = (0 until names.length()).joinToString(", ") { names.getString(it) }
+                    if (row.isNull("subgroup")) label else label + " · подгр. " + row.getString("subgroup")
+                }.orEmpty())
             lessons[lesson.signature() + "/" + row.optString("subgroup", "")] = lesson
         }
         return Schedule.Week(monday, lessons.values.toList(), updated)

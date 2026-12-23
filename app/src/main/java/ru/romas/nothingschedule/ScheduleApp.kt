@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -51,20 +52,12 @@ internal fun ScheduleApp(activity: MainActivity, state: ScreenState) {
     MaterialTheme(colorScheme=colorScheme) {
         CompositionLocalProvider(LocalScheduleTheme provides theme,
             LocalDensity provides Density(density.density,density.fontScale*r.textScale)) {
-            val background = if (theme.isGlass()) Modifier.background(Brush.verticalGradient(listOf(
-                theme.app.composeColor(),theme.panel.composeColor(),theme.app.composeColor())))
-                else Modifier.background(theme.app.composeColor())
+            val background = Modifier.background(theme.app.composeColor())
             Column(Modifier.fillMaxSize().then(background).safeDrawingPadding()) {
                 when {
                     r.welcomeUntil != 0L -> WelcomePage(activity,r.welcomeUntil)
-                    r.primary == null -> {
-                        Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center) {
-                            ScheduleText("Расписание АКТ",40,true)
-                            Spacer(Modifier.height(12.dp))
-                            ScheduleText("Выберите учебную группу, чтобы увидеть свои занятия.",18,muted=true)
-                            Spacer(Modifier.height(24.dp))
-                            ScheduleAction("Выбрать группу",true,Modifier.fillMaxWidth(),activity::chooseInitialGroup)
-                        }
+                    !StudyGroup.roleChosen(activity) || r.primary == null -> {
+                        RoleSetup(activity)
                     }
                     else -> {
                         Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -86,8 +79,7 @@ internal fun ScheduleApp(activity: MainActivity, state: ScreenState) {
                                 }
                             }
                         }
-                        HorizontalDivider(color=theme.line.composeColor())
-                        NavigationBar(containerColor=theme.app.composeColor(),windowInsets=WindowInsets(0,0,0,0)) {
+                        NavigationBar(modifier=Modifier.padding(horizontal=12.dp,vertical=6.dp).clip(RoundedCornerShape(32.dp)),containerColor=theme.bg.composeColor(),windowInsets=WindowInsets(0,0,0,0)) {
                             val names = listOf("Расписание","Виджеты","Настройки")
                             val marks = listOf("▦","▥","≡")
                             names.forEachIndexed { index,name ->
@@ -113,8 +105,8 @@ internal fun ScheduleText(text: String,size: Int,bold: Boolean=false,muted: Bool
         return
     }
     Text(text=text,modifier=modifier,color=when { accent -> theme.accent; muted -> theme.muted; else -> theme.text }.composeColor(),
-        fontSize=size.sp,fontWeight=if (bold) FontWeight.Bold else FontWeight.Normal,
-        fontFamily=when { theme.index==4 && (numeric||bold) -> FontFamily.Serif; theme.index==0 && numeric -> FontFamily.Monospace; else -> FontFamily.Default },
+        fontSize=size.sp,lineHeight=(size*1.22f).sp,fontWeight=if (bold) FontWeight.Bold else FontWeight.Normal,
+        fontFamily=when { theme.index==0 && numeric -> FontFamily.Monospace; else -> FontFamily.Default },
         textAlign=align)
 }
 
@@ -138,8 +130,6 @@ internal fun ScheduleCard(modifier: Modifier=Modifier,active: Boolean=false,onCl
     val color=(if (active) theme.active else theme.panel).composeColor()
     val body: @Composable ()->Unit = {
         val brush = when {
-            theme.isGlass() -> Brush.verticalGradient(listOf(color.copy(alpha=.78f),theme.bg.composeColor()))
-            theme.index==4 -> Brush.linearGradient(listOf(Color(0xFF173F56),Color(0xFF10403F),Color(0xFF102933)))
             theme.isAleksey() -> Brush.linearGradient(listOf(color,theme.bg.composeColor()))
             theme.isMikhail() -> Brush.verticalGradient(listOf(color,theme.bg.composeColor()))
             else -> null

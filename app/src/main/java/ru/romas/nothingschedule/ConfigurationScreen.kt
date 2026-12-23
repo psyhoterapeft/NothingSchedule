@@ -35,7 +35,7 @@ object ConfigurationScreen {
         body.addView(ui.action("Посмотреть другую группу",false) { GroupPicker.show(activity,ui) { activity.showGroup(it,false) } })
         ui.gap(body,20)
         section(ui,body,"Оформление")
-        for (i in ThemeCatalog.NAMES.indices) {
+        for (i in ThemeCatalog.IDS) {
             body.addView(themeChoice(ui,i,Preferences.theme(activity) == i) { activity.selectAppTheme(i) })
             ui.gap(body,7)
         }
@@ -156,7 +156,7 @@ object ConfigurationScreen {
             .setTitle(title).setView(scroll).setNegativeButton("Отмена",null).create()
         choices.addView(ui.action("Как в приложении",selected < 0) { dialog.dismiss(); changed.accept(-1) })
         ui.gap(choices,6)
-        for (i in ThemeCatalog.NAMES.indices) {
+        for (i in ThemeCatalog.IDS) {
             choices.addView(themeChoice(ui,i,selected == i) { dialog.dismiss(); changed.accept(i) })
             ui.gap(choices,6)
         }
@@ -180,7 +180,7 @@ object ConfigurationScreen {
             image.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             thumb.addView(image,LinearLayout.LayoutParams(ui.dp(39),ui.dp(12)))
         } else {
-            val time = ui.text("08:30",if (index == 1 || index == 4) 17 else 14,sample.text,sample.numeric)
+            val time = ui.text("08:30",if (index == 1) 17 else 14,sample.text,sample.numeric)
             if (index == 1) {
                 ui.pad(time,6,0,6,0)
                 time.background = sample.surface(sample.active,12f,false)

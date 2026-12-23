@@ -84,16 +84,23 @@ class WidgetConfigActivity : ComponentActivity() {
                     ScheduleText("Виджет "+size.label,36,true)
                     ComposeWidgetPreview(size,if(selected<0)theme.index else ThemeCatalog.normalize(selected))
                     Spacer(Modifier.height(6.dp))
-                    ScheduleAction(group?.label()?:"Группа · основная",modifier=Modifier.fillMaxWidth()) {
+                    var picking by remember { mutableStateOf(false) }
+                    ScheduleText(group?.label() ?: "Основное расписание",17,true)
+                    ScheduleAction("Выбрать преподавателя",modifier=Modifier.fillMaxWidth()) { picking=true }
+                    if (picking) TeacherPicker(this@WidgetConfigActivity,onDismiss={picking=false}) {
+                        group=it
+                        picking=false
+                    }
+                    ScheduleAction("Выбрать группу",modifier=Modifier.fillMaxWidth()) {
                         GroupPicker.show(this@WidgetConfigActivity,ui){group=it}
                     }
-                    if(group!=null) ScheduleAction("Использовать основную группу",modifier=Modifier.fillMaxWidth()){group=null}
+                    if(group!=null) ScheduleAction("Использовать основное расписание",modifier=Modifier.fillMaxWidth()){group=null}
                     ScheduleAction(if(selected<0)"Тема · Как в приложении"else"Тема · "+ThemeCatalog.NAMES[ThemeCatalog.normalize(selected)],
                         modifier=Modifier.fillMaxWidth()) {
                         ConfigurationScreen.chooseWidgetTheme(this@WidgetConfigActivity,ui,selected){selected=it}
                     }
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                        ScheduleText(if(size==WidgetUpdater.Size.COMPACT)"Показывать кабинет и преподавателя"else"Показывать детали и следующую пару",
+                        ScheduleText(if(size==WidgetUpdater.Size.COMPACT)"Показывать детали пары"else"Показывать детали и следующую пару",
                             15,modifier=Modifier.weight(1f))
                         Switch(checked=details,onCheckedChange={details=it})
                     }

@@ -22,7 +22,7 @@ object ScheduleNotifications {
     @JvmStatic fun enabled(context: Context, key: String) = Preferences.notification(context, key) && permitted(context)
     @JvmStatic fun scheduleChanged(context: Context, before: Schedule.Week?, after: Schedule.Week) {
         if (!enabled(context, CHANGE) || before == null || before.monday != after.monday || after.sameAs(before)) return
-        post(context, CHANGE, 21, "Расписание изменилось", "Откройте приложение, чтобы посмотреть изменения своей группы.")
+        post(context, CHANGE, 21, "Расписание изменилось", "Откройте приложение, чтобы посмотреть изменения.")
     }
     @JvmStatic fun lessonStarted(context: Context, day: Schedule.Day) {
         if (!enabled(context, START)) return
