@@ -53,7 +53,7 @@ internal fun ComposeSettingsPage(activity: MainActivity,r: ScreenRequest) {
     FullAction("Посмотреть другую группу"){GroupPicker.show(activity,ui){activity.showGroup(it,false)}}
     Spacer(Modifier.height(20.dp))
     Section("Оформление")
-    for(i in ThemeCatalog.NAMES.indices) {
+    for(i in ThemeCatalog.IDS) {
         ComposeThemeChoice(i,r.theme==i){activity.selectAppTheme(i)}
         Spacer(Modifier.height(7.dp))
     }

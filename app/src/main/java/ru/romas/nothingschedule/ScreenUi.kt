@@ -69,8 +69,7 @@ class ScreenUi(@JvmField val context: Activity, theme: Int) {
     fun prepareWindow(root: View) {
         val window = context.window
         window.decorView
-        if (theme.isGlass()) root.background = context.getDrawable(R.drawable.glass_backdrop)
-        else root.setBackgroundColor(theme.app)
+        root.setBackgroundColor(theme.app)
         if (Build.VERSION.SDK_INT >= 30) {
             window.setDecorFitsSystemWindows(false)
             if (Build.VERSION.SDK_INT < 35) {

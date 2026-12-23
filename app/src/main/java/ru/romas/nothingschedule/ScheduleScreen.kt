@@ -126,7 +126,7 @@ class ScheduleScreen(private val activity: MainActivity, private val ui: ScreenU
         val head = ui.row()
         val status = if (day.current.size > 1) "Идут занятия · " + day.current.size else day.status()
         val badge = ui.label(status,theme.accent)
-        if (theme.index == 1 || theme.index == 4 || theme.isGlass()) {
+        if (theme.index == 1) {
             ui.pad(badge,10,4,10,4)
             badge.background = theme.surface(theme.active,18f,false)
         }
@@ -152,10 +152,10 @@ class ScheduleScreen(private val activity: MainActivity, private val ui: ScreenU
                 card.setOnClickListener { detail(upcoming,nextDate,0) }
             }
         } else {
-            val timeSize = if (theme.isGlass()) 38 else if (theme.index == 2 || theme.index == 3) 24 else 34
+            val timeSize = if (theme.index == 2 || theme.index == 3) 24 else 34
             val time = ui.text(main.timeRange(),timeSize,theme.text,theme.numeric)
             val subject = ui.title(SubjectNames.display(main.subject),if (theme.index == 2) 22 else 25)
-            val timeFirst = theme.index == 0 || theme.index == 4 || theme.isGlass()
+            val timeFirst = theme.index == 0
             card.addView(if (timeFirst) time else subject)
             ui.gap(card,if (theme.index == 2) 2 else 5)
             card.addView(if (timeFirst) subject else time)
@@ -185,7 +185,7 @@ class ScheduleScreen(private val activity: MainActivity, private val ui: ScreenU
     }
     private fun summary(day: Schedule.Day) {
         val row = ui.row()
-        if (theme.index == 1 || theme.isGlass()) row.background = theme.surface(theme.panel,theme.corner,false)
+        if (theme.index == 1) row.background = theme.surface(theme.panel,theme.corner,false)
         ui.pad(row,12,9,12,9)
         val left = ui.column()
         val right = ui.column()

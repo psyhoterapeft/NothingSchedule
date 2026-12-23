@@ -251,6 +251,7 @@ function countdown(s,n){const total=Math.max(0,Math.ceil((s.target-+n)/60000));r
 $('primary').onchange=()=>{if(!$('primary').value){selectors();return}primary=$('primary').value;browse='';sub=primarySub;save('primary',primary);selectors();load()};
 $('browse').onchange=()=>{browse=$('browse').value;sub=browse?browseSub:primarySub;resetView()};
 $('sub').onchange=()=>{sub=$('sub').value;if(browse)browseSub=sub;else{primarySub=sub;save('sub',sub)}load()};
+if(!Array.from($('theme').options).some(option=>option.value===theme)){theme='nothing';save('theme',theme)}
 $('theme').value=theme;document.documentElement.dataset.theme=theme;$('theme').onchange=()=>{theme=$('theme').value;save('theme',theme);document.documentElement.dataset.theme=theme;render()};
 $('refresh').onclick=async()=>{if(!groups.length)await loadGroups();await load()};
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.dataset.mode;offset=0;document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('selected',x===b));load()};
