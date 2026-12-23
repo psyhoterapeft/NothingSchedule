@@ -1,0 +1,10 @@
+{
+  "name": "nothing-schedule-stats",
+  "main": "index.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {"enabled":false},
+  "triggers": {"crons":["10 21 * * *"]},
+  "d1_databases": [{"binding":"STATS_DB","database_name":"nothing-schedule-stats"}]
+}

@@ -186,3 +186,24 @@ test("previews read snapshots without scheduling sync or enqueuing distant weeks
   }
   assert.equal(sqlite.prepare("SELECT count(*) n FROM demand").get().n,0);
 });
+
+test("stats use resolved teacher only, skip previews, cron, lookup and private requests", async t=>{
+  const {DB,SOURCE,run}=await fixture(t);
+  const events=[], jobs=[], ctx={waitUntil:p=>jobs.push(p)};
+  const env={DB,SOURCE,STATS:{record:e=>events.push(e)}};
+  const get=(path,headers={},extra={})=>worker.fetch(new Request("https://test.invalid/"+path,
+    {headers:{"CF-Connecting-IP":"192.0.2.1",...headers}}),{...env,...extra},ctx);
+  const path="teacher/week?id=ивановии";
+  await run(1);
+  await get("teachers");
+  await get("teacher/week?id=unknown");
+  await get(path,{DNT:"1"});
+  await get(path,{}, {PREVIEW_READ_ONLY:"1"});
+  await get(path);
+  await Promise.all(jobs);
+  assert.deepEqual(events,[{ip:"192.0.2.1",category:"teacher",label:row.teacher}]);
+  t.mock.method(console,'warn',()=>{});
+  const result=await get(path,{}, {STATS:{record:()=>{throw Error("offline")}}});
+  await Promise.all(jobs);
+  assert.equal(result.status,200);
+});
