@@ -49,11 +49,14 @@ internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
     val day=data.day
     if(r.tab==2) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            if (group.isTeacher && r.weekOffset == 0) Spacer(Modifier.width(48.dp))
+            if (r.weekOffset <= (if (group.isTeacher) -52 else -51)) Spacer(Modifier.width(48.dp))
             else ScheduleAction("‹",modifier=Modifier.width(48.dp)) { activity.moveWeek(-1) }
-            ScheduleText(data.monday.format(Schedule.DATE)+" – "+data.monday.plusDays(6).format(Schedule.DATE),14,
+            if (group.isTeacher) ScheduleAction(data.monday.format(Schedule.DATE) + " – " +
+                data.monday.plusDays(6).format(Schedule.DATE) + " · " + data.selected.year + " ▾",
+                modifier=Modifier.weight(1f)) { activity.pickTeacherDate(data.selected) }
+            else ScheduleText(data.monday.format(Schedule.DATE)+" – "+data.monday.plusDays(6).format(Schedule.DATE),14,
                 numeric=true,modifier=Modifier.weight(1f),align=TextAlign.Center)
-            if(r.weekOffset < (if (group.isTeacher) 1 else 52)) ScheduleAction("›",modifier=Modifier.width(48.dp)) { activity.moveWeek(1) }
+            if(r.weekOffset < 52) ScheduleAction("›",modifier=Modifier.width(48.dp)) { activity.moveWeek(1) }
             else Spacer(Modifier.width(48.dp))
         }
         Spacer(Modifier.height(8.dp))
@@ -67,8 +70,10 @@ internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
         }
         Spacer(Modifier.height(16.dp))
     }
-    val uncertain = group.isTeacher && (data.offline || data.stale)
+    val progress = ScheduleRepository.progress(activity,group,data.selected)
+    val uncertain = group.isTeacher && (data.offline || (data.stale && r.weekOffset >= 0))
     val message=when {
+        progress.isNotEmpty() -> progress
         uncertain -> "Данные неполные или устарели · возможны изменения"
         r.refreshing -> if(day.available()) "Обновляем расписание…" else "Загружаем расписание…"
         data.offline -> if(day.available()) "Офлайн · показано сохранённое расписание" else "Связь с расписанием недоступна"
@@ -81,6 +86,13 @@ internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
             ScheduleText(if(data.offline && !r.refreshing) "Расписание недоступно" else if(r.refreshing) "Загрузка…" else "Нет данных на эту неделю",24,true)
             ScheduleText(if(data.selected.isAfter(data.today)) "Расписание появится, когда его опубликует колледж." else
                 "Чтобы загрузить актуальные данные, нажмите кнопку обновления.",14,muted=true)
+        }
+        return
+    }
+    if (progress.isNotEmpty() && day.lessons.isEmpty() && data.week?.lessons?.isEmpty() == true) {
+        ScheduleCard(Modifier.fillMaxWidth()) {
+            ScheduleText("Записей пока нет",20,true)
+            ScheduleText("Попробуйте другую дату или обновите расписание позже.",14,muted=true)
         }
         return
     }
@@ -218,7 +230,8 @@ internal fun ComposeSchedulePage(activity: MainActivity,state: ScreenState) {
     }
     data.week?.let {
         Spacer(Modifier.height(15.dp))
-        ScheduleText("Обновлено в "+Instant.ofEpochMilli(it.updatedAt).atZone(Schedule.ZONE).format(Schedule.TIME)+" · МСК",
+        val fetched=Instant.ofEpochMilli(it.updatedAt).atZone(Schedule.ZONE)
+        ScheduleText((if (group.isTeacher) "Данные от "+fetched.format(Schedule.DATE)+" · " else "Обновлено в ")+fetched.format(Schedule.TIME)+" · МСК",
             11,muted=true,numeric=true,modifier=Modifier.fillMaxWidth(),align=TextAlign.Center)
     }
     detail?.let { lesson ->

@@ -39,7 +39,7 @@ internal object ScheduleNetwork {
         .baseUrl("https://arcotel-schedule-dev.hoken0729.workers.dev/")
         .client(http).build().create(ScheduleApi::class.java)
     suspend fun teachers(date: LocalDate) = read(staff.teachers(date.toString()))
-    data class Reply(val body: String, val fetchedAt: String?, val stale: Boolean)
+    data class Reply(val body: String, val fetchedAt: String?, val stale: Boolean, val progress: String = "")
     suspend fun groups() = read(api.groups())
     suspend fun health() = read(api.health())
     suspend fun week(group: StudyGroup, date: LocalDate): Reply {
@@ -51,7 +51,17 @@ internal object ScheduleNetwork {
         val coverage = data.getJSONObject("coverage")
         val partial = !coverage.getBoolean("complete") || (data.getJSONArray("lessons").length() == 0 &&
             coverage.optInt("unnamed",0) > 0)
-        return response.copy(body=data.getJSONArray("lessons").toString(),stale=response.stale || partial)
+        val progress = when(data.optString("state")) {
+            "collecting" -> "Собираем расписание · " + coverage.optInt("available") + " из " +
+                coverage.optInt("expected") + " групп"
+            "empty" -> "За эту неделю пока нет занятий в расписании колледжа"
+            "no_archive" -> "За эту неделю архив не сохранился"
+            "archive" -> if (partial) "Архив · есть пропуски" else "Архив расписания"
+            "stale" -> "Не все группы удалось обновить"
+            else -> ""
+        }
+        return response.copy(body=data.getJSONArray("lessons").toString(),stale=response.stale || partial,
+            progress=progress)
     }
     internal fun read(response: Response<ResponseBody>): Reply {
         if (!response.isSuccessful || response.code() != 200) {

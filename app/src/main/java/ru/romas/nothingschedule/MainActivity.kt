@@ -68,7 +68,13 @@ class MainActivity : ComponentActivity() {
     private var size = WidgetUpdater.Size.COMPACT
     private val tick = object: Runnable {
         override fun run() {
-            if (page == 0) draw(false,true)
+            if (page == 0) {
+                val group = displayedGroup()
+                val monday = Schedule.monday(Schedule.now().toLocalDate()).plusWeeks(weekOffset.toLong())
+                if (dayTab == 2 && !refreshing && group?.isTeacher == true && weekOffset >= 0 &&
+                    ScheduleRepository.offline(this@MainActivity,group,monday)) refresh(false)
+                else draw(false,true)
+            }
             timer.postDelayed(this,60000L-Math.floorMod(System.currentTimeMillis(),60000L))
         }
     }
@@ -234,13 +240,28 @@ class MainActivity : ComponentActivity() {
         refresh(false)
     }
     fun moveWeek(change: Int) {
-        val updated = if (displayedGroup()?.isTeacher == true) (weekOffset+change).coerceIn(0,1)
-            else (weekOffset+change).coerceIn(-51,52)
+        val updated = (weekOffset+change).coerceIn(if (displayedGroup()?.isTeacher == true) -52 else -51,52)
         if (updated == weekOffset) return
         weekOffset = updated
         val today = Schedule.now().toLocalDate()
         weekDay = if (updated == 0) today else Schedule.monday(today).plusWeeks(updated.toLong())
         refresh(false)
+    }
+    fun pickTeacherDate(selected: LocalDate) {
+        val today = Schedule.now().toLocalDate()
+        val first = Schedule.monday(today)
+        val picker = android.app.DatePickerDialog(this,{ _,year,month,day ->
+            val date = LocalDate.of(year,month+1,day)
+            weekOffset = java.time.temporal.ChronoUnit.WEEKS.between(first,Schedule.monday(date)).toInt()
+                .coerceIn(-52,52)
+            weekDay = date
+            draw(true,false)
+            refresh(false)
+        },selected.year,selected.monthValue-1,selected.dayOfMonth)
+        val zone = java.time.ZoneId.systemDefault()
+        picker.datePicker.minDate = first.minusWeeks(52).atStartOfDay(zone).toInstant().toEpochMilli()
+        picker.datePicker.maxDate = first.plusWeeks(52).plusDays(6).atStartOfDay(zone).toInstant().toEpochMilli()
+        picker.show()
     }
     fun setWeekDay(date: LocalDate) {
         if (date == weekDay) return

@@ -60,24 +60,101 @@ async function refresh(db, week, gid, now, get) {
       WHERE attempted < excluded.attempted`).bind(week, gid, now).run();
     return;
   }
+  // Only update freshness metadata if the actual timetable is unchanged.
+  const body = JSON.stringify(data.lessons);
+  const updated = await db.prepare(`UPDATE snapshots SET attempted=?,fetched=?,failed=?,unnamed=?
+    WHERE week=? AND gid=? AND attempted<? AND fetched<=? AND lessons=?`)
+    .bind(now,data.fetched,data.failed,data.unnamed,week,gid,now,data.fetched,body).run();
+  if ((updated.meta?.changes ?? updated.changes) > 0) return;
   await db.prepare(`INSERT INTO snapshots(week,gid,attempted,fetched,failed,lessons,unnamed)
     VALUES(?,?,?,?,?,?,?) ON CONFLICT(week,gid) DO UPDATE SET
     attempted=excluded.attempted,failed=excluded.failed,fetched=excluded.fetched,
     lessons=excluded.lessons,unnamed=excluded.unnamed
     WHERE attempted < excluded.attempted AND (fetched IS NULL OR fetched <= excluded.fetched)`)
-    .bind(week, gid, now, data.fetched, data.failed, JSON.stringify(data.lessons), data.unnamed).run();
+    .bind(week, gid, now, data.fetched, data.failed, body, data.unnamed).run();
+}
+
+const queueSchema = "CREATE TABLE IF NOT EXISTS demand(week TEXT PRIMARY KEY, requested INTEGER NOT NULL)";
+const groupIds = JSON.stringify([...groups.keys()]);
+const MIN = 60000;
+const offsetWeek = (start,n) => shift(start,n*7);
+const weekNumber = (start,week) => (Date.parse(week)-Date.parse(start))/(7*86400000);
+const MAX_WEEKS = 52;
+
+// Return only the oldest slots to JS, including groups with no D1 record yet.
+function oldest(db, week, count, cutoff) {
+  return db.prepare(`SELECT g.value AS gid FROM json_each(?) g
+    LEFT JOIN snapshots s ON s.week=? AND s.gid=g.value
+    WHERE s.attempted IS NULL OR s.attempted<?
+    ORDER BY s.attempted,g.key LIMIT ?`).bind(groupIds,week,cutoff,count);
 }
 
 async function sync(db, now, get = fetch) {
-  await db.prepare(schema).run();
+  await db.batch([db.prepare(schema),db.prepare(queueSchema)]);
   const current = monday(dayAt(now));
-  const minute = Math.floor(now / 60000);
-  if (minute % 60 === 0) await db.prepare("DELETE FROM snapshots WHERE week < ?").bind(current).run();
-  const week = minute % 4 === 3 ? shift(current, 7) : current;
-  const {results} = await db.prepare("SELECT gid,attempted FROM snapshots WHERE week=?").bind(week).all();
-  const attempts = new Map(results.map(r => [r.gid, r.attempted]));
-  const batch = [...groups.keys()].sort((a,b) => (attempts.get(a) || 0) - (attempts.get(b) || 0)).slice(0,2);
-  await Promise.all(batch.map(gid => refresh(db, week, gid, now, get)));
+  const minute = Math.floor(now / MIN);
+  const hour = (Math.floor(now / HOUR) + 3) % 24;
+  const night = hour < 6;
+  if (minute % 60 === 0) {
+    await db.batch([
+      db.prepare("DELETE FROM snapshots WHERE week < ?").bind(offsetWeek(current,-MAX_WEEKS)),
+      db.prepare("DELETE FROM demand WHERE week < ?").bind(offsetWeek(current,2))
+    ]);
+  }
+
+  // Fixed budget: opening a date never triggers a synchronous fan-out to the college.
+  const plan = new Map();
+  function add(n, count, age) {
+    if (count) plan.set(offsetWeek(current,n), {count, cutoff:now-age*MIN});
+  }
+  if (night) {
+    if (minute%2===0) add(0,1,55);
+    else if (minute%4===1) add(1,1,120);
+  } else {
+    add(0,minute%3===2 ? 4 : 3,10);
+    add(1,minute%3===2 ? 1 : 2,24);
+  }
+  const regularSlots = plan.size;
+  // 47 groups / 3 hours and 47 groups / 12 hours, with headroom for missed ticks.
+  if (minute%3===0) add(2,1,150);
+  else if (minute%15===1) add(3,1,660);
+  else if (minute%15===2) add(4,1,660);
+
+  const queue = await db.prepare("SELECT week,requested FROM demand WHERE week>=? ORDER BY requested,week LIMIT 1")
+    .bind(offsetWeek(current,2)).all();
+  const job = queue.results[0];
+  if (job) {
+    const count = (night ? 1 : 2) - (plan.size - regularSlots);
+    const prior = plan.get(job.week);
+    if (count || prior) plan.set(job.week, {
+      count: count + (prior?.count || 0),
+      cutoff: job.requested - HOUR
+    });
+  } else if (!night && plan.size === regularSlots) {
+    // Bootstrap week +2 promptly, then fall back to the regular three-hour sweep.
+    add(2,1,24*60);
+  }
+  if (!plan.size) return;
+  const weeks=[...plan.keys()];
+  const results=await db.batch(weeks.map(w=>{
+    const {count,cutoff}=plan.get(w);
+    return oldest(db,w,count,cutoff);
+  }));
+  const tasks=[];
+  for (const [i,week] of weeks.entries()) {
+    const rows=results[i].results;
+    if (week===job?.week && !rows.length)
+      await db.prepare("DELETE FROM demand WHERE week=? AND requested=?").bind(week,job.requested).run();
+    for (const {gid} of rows) tasks.push([week,gid]);
+  }
+  // No more than three simultaneous service requests, even on a cold start.
+  async function drain() {
+    while (tasks.length) {
+      const [week,gid]=tasks.shift();
+      await refresh(db,week,gid,now,get);
+    }
+  }
+  await Promise.all([drain(),drain(),drain()]);
 }
 
 function merge(rows) {
@@ -125,22 +202,25 @@ async function serve(request, db, now = Date.now(), get = fetch) {
   const target = path === "/teacher/tomorrow" ? shift(date,1) : date;
   const week = monday(target);
   const future = shift(monday(today),7);
-  if (![monday(today), future].includes(week)) return reply({error:"WEEK_OUT_OF_RANGE"},400);
+  const offset = weekNumber(monday(today),week);
+  const archived = offset < 0;
+  if (Math.abs(offset)>MAX_WEEKS) return reply({error:"WEEK_OUT_OF_RANGE"},400);
   const end = next ? future : week;
   const id = key(u.searchParams.get("id") ?? "");
   if (path.startsWith("/teacher/") && !id) return reply({error:"ID_REQUIRED"},400);
   const catalog = path === "/teachers";
   const status = path === "/sync/status";
-  const queries = [db.prepare("SELECT week,gid,fetched,failed,unnamed FROM snapshots WHERE week BETWEEN ? AND ?")
+  const cutoff = archived ? 1 : now - 24 * HOUR;
+  const queries = [db.prepare("SELECT week,gid,fetched,failed,unnamed,lessons!='[]' OR unnamed>0 AS published FROM snapshots WHERE week BETWEEN ? AND ?")
     .bind(week,end)];
   if (!status) {
     const select = catalog
       ? "SELECT DISTINCT s.gid, json_extract(j.value,'$.id') AS id, json_extract(j.value,'$.teacher') AS name"
       : "SELECT s.gid, j.value";
     const sql = select + " FROM snapshots s, json_each(s.lessons) j WHERE s.week BETWEEN ? AND ? AND s.fetched >= ?";
-    const args = [week,end,now - 24 * HOUR];
+    const args = [week,end,cutoff];
     queries.push(catalog ? db.prepare(sql).bind(...args)
-      : db.prepare(sql + " AND json_extract(j.value,'$.id')=?").bind(...args,id));
+      : db.prepare(sql + " AND instr(s.lessons,?)>0 AND json_extract(j.value,'$.id')=?").bind(...args,JSON.stringify(id),id));
   }
   let results;
   try {
@@ -152,26 +232,34 @@ async function serve(request, db, now = Date.now(), get = fetch) {
   const [meta, data] = results;
   const state = new Map(meta.results.map(r => [r.week + r.gid,r]));
   const missing = [], stale = [], times = [];
-  let unnamed = 0;
+  let unnamed = 0, publishedGroups = 0;
   for (const start of new Set([week,end])) {
     for (const [gid, name] of groups) {
       const row = state.get(start + gid);
-      if (!row?.fetched || now - row.fetched > 24 * HOUR) {
+      if (!row?.fetched || row.fetched < cutoff) {
         missing.push({week:start,group:name});
         continue;
       }
       times.push(row.fetched);
       unnamed += row.unnamed;
-      if (row.failed || now - row.fetched > (start === future ? 3 : 1) * HOUR)
+      if (row.published) publishedGroups++;
+      const age = offset>=3 ? 16 : offset===2 ? 5 : start===future ? 4 : 2;
+      if (row.failed || (!archived && now - row.fetched > age * HOUR))
         stale.push({week:start,group:name});
     }
   }
   const coverage = {complete: !missing.length && !stale.length, available: times.length,
     expected: times.length + missing.length, missing, stale, unnamed,
+    publishedGroups, latest: times.length ? new Date(Math.max(...times)).toISOString() : null,
     oldest: times.length ? new Date(Math.min(...times)).toISOString() : null};
-  const base = {weekStart:week, coverage};
-  if (status) return reply({...base,version:"4.0.0-dev.2",source:"SOURCE"});
-  if (!times.length) return reply({...base,error:"SYNC_PENDING"},503);
+  const stateName = archived ? (times.length ? "archive" : "no_archive") :
+    missing.length ? "collecting" : stale.length ? "stale" : publishedGroups ? "ready" : "empty";
+  const base = {weekStart:week, coverage, state:stateName};
+  if (!status && offset>=2 && (missing.length || stale.length)) {
+    await db.prepare("INSERT OR IGNORE INTO demand(week,requested) VALUES(?,?)").bind(week,now).run();
+  }
+  if (status) return reply({...base,version:"4.0.0-dev.3",source:"SOURCE"});
+  if (!times.length && offset>=0 && offset<2) return reply({...base,error:"SYNC_PENDING"},503);
   if (catalog) {
     const q = key(u.searchParams.get("q") || "");
     const unique = new Map();

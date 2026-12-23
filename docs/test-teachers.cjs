@@ -22,3 +22,9 @@ C.teacherList(async url=>{
  assert.equal(result.teachers[0].id,id);
  console.log('Teacher API checks passed');
 });
+const later='2027-01-04';
+const pending={body:{weekStart:later,id:id.slice(8),lessons:[],state:'collecting',coverage:{complete:false,available:10,expected:47}}};
+assert.equal(C.weekReply(pending,id,later).coverage.available,10);
+assert.equal(C.weekReply(pending,id,later).state,'collecting');
+assert.equal(C.weekReply(pending,id,later).stale,true);
+assert.equal(new URL(C.weekURL(id,'2027-01-06')).searchParams.get('date'),later);

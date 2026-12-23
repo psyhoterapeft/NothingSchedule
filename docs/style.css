@@ -56,3 +56,5 @@ html[data-theme=expressive] .hero{border-radius:32px 32px 10px 32px}
 .lesson .subject-full,.hero .subject-full{border:0}
 nav button{padding-inline:6px}
 @media(max-width:375px){.hero-body h2{font-size:20px}.hero-top{font-size:12px}.room-number{font-size:27px}.hero{padding:16px}.datebar strong{font-size:14px}}
+#week-picker{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#jump-date{font:inherit;font-size:16px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:10px;max-width:100%;min-height:44px}

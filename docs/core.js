@@ -43,7 +43,7 @@ const ScheduleCore = (() => {
   if(!isTeacher(id))return reply;
   const data=reply.body;
   if(data?.id!==id.slice(8)||data.weekStart!==week||!Array.isArray(data.lessons)||!data.coverage)throw Error('Некорректная неделя');
-  return {...reply,body:data.lessons,stale:reply.stale||!data.coverage.complete||(!data.lessons.length&&data.coverage.unnamed>0)};
+  return {...reply,body:data.lessons,coverage:data.coverage,state:data.state,stale:reply.stale||!data.coverage.complete||(!data.lessons.length&&data.coverage.unnamed>0)};
  }
  async function teacherList(request){
   const week=monday(date()), names=new Map();

@@ -23,7 +23,7 @@ async function fixture(t, source = () => [row]) {
     batch(items) {return items.map(q=>q.all());}
   };
 
-  t.mock.method(Date,"now",()=>now);
+  t.mock.method(Date,"now",()=>clock);
   t.after(()=>{sqlite.close();});
   let clock = now;
   const requests = [];
@@ -53,16 +53,16 @@ async function fixture(t, source = () => [row]) {
 
 test("explicit groups, search, shared lecture, missing names and coverage",async t=>{
   const {api,requests}=await fixture(t,g=>[{...row,teacher:g==="56997"?"Иванов И.И.":"Иванов И И"},{...row,teacher:""}]);
-  assert.equal(requests.length,2);
+  assert.equal(requests.length,6);
   assert.ok(requests.every(u=>u.searchParams.get("group")));
   const catalog=await api("/teachers?q=ИВАН");
   assert.equal(catalog.count,1);
-  assert.equal(catalog.coverage.unnamed,2);
+  assert.equal(catalog.coverage.unnamed,3);
   assert.equal(catalog.coverage.complete,false);
-  assert.equal(catalog.coverage.missing.length,45);
+  assert.equal(catalog.coverage.missing.length,44);
   const current=await api("/teacher/current?id=ивановии");
   assert.equal(current.lessons.length,1);
-  assert.deepEqual(current.lessons[0].groups.sort(),["ИИ-63","ИСПВ-32"]);
+  assert.deepEqual(current.lessons[0].groups.sort(),["ИИ-63","ИСПВ-32","ИСПВ-42"]);
   assert.equal((await api("/teacher/next?id=ивановии")).coverage.expected,94);
 });
 
@@ -89,8 +89,8 @@ test("failed refresh retains last week data, valid empty response replaces it",a
   result=new Response("",{status:502});
   await run(1);
   for(let m=2;m<33;m++) await run(m);
-  assert.equal((await api("/teacher/week?id=ивановии")).lessons[0].groups.length,2);
-  assert.equal((await api("/sync/status")).coverage.stale.length,2);
+  assert.equal((await api("/teacher/week?id=ивановии")).lessons[0].groups.length,3);
+  assert.equal((await api("/sync/status")).coverage.stale.length,3);
   result=[];
   for(let m=33;m<=64;m++) await run(m);
   assert.equal((await api("/teacher/week?id=ивановии")).lessons.length,0);
@@ -110,8 +110,62 @@ test("input validation and student compatibility", async t=>{
 test("identify the deployed service binding build",async t=>{
   const {api}=await fixture(t);
   const status=await api("/sync/status");
-  assert.equal(status.version,"4.0.0-dev.2");
+  assert.equal(status.version,"4.0.0-dev.3");
   assert.equal(status.source,"SOURCE");
   const res=await worker.fetch(new Request("https://test.invalid/sync/status"),{});
   assert.equal((await res.json()).error,"SOURCE_NOT_BOUND");
+});
+
+test("daytime cycles, no extra lesson updates and bounded requests",async t=>{
+  const {run,api,requests,sqlite}=await fixture(t);
+  sqlite.exec("CREATE TABLE edits(n INTEGER); CREATE TRIGGER observe AFTER UPDATE OF lessons ON snapshots BEGIN INSERT INTO edits VALUES(1); END");
+  const counts=[];
+  for(let m=1;m<=56;m++) {
+    const before=requests.length;
+    await run(m);
+    counts.push(requests.length-before);
+    if(m===14)assert.equal((await api('/sync/status')).coverage.available,47);
+    if(m===29)assert.equal((await api('/sync/status?date=2026-12-28')).coverage.available,47);
+  }
+  assert.ok(Math.max(...counts)<=7);
+  assert.equal((await api('/sync/status?date=2027-01-04')).coverage.available,47);
+  assert.equal(sqlite.prepare("SELECT count(*) n FROM edits").get().n,0);
+});
+
+test("demand queue coalesces requests, caps work, and preserves earlier weeks",async t=>{
+  const {api,requests,run,sqlite}=await fixture(t);
+  const url='/teacher/week?id=ивановии&date=2027-02-02';
+  const empty=await api(url);
+  assert.equal(empty.state,'collecting');
+  assert.equal(empty.weekStart,'2027-02-01');
+  for(let i=0;i<10;i++)await api(url);
+  assert.equal(sqlite.prepare("SELECT count(*) n FROM demand").get().n,1);
+  assert.equal(requests.length,6);
+  for(let m=1;m<=40;m++){
+    const start=requests.length;
+    await run(m);
+    assert.ok(requests.length-start<=7);
+  }
+  const done=await api(url);
+  assert.equal(done.state,'ready');
+  assert.equal(done.lessons[0].groups.length,47);
+  assert.equal(sqlite.prepare("SELECT count(*) n FROM demand").get().n,0);
+  assert.equal((await api('/sync/status')).coverage.complete,true);
+  await api('/teacher/week?id=x&date=2028-01-01',400);
+});
+
+test("week +2 without published lessons, archive rollover and quiet hours",async t=>{
+  const {api,requests,run}=await fixture(t,(_,w)=>w==='2027-01-04'?[]:[row]);
+  const url='/teacher/week?id=ивановии&date=2027-01-04';
+  await api(url);
+  for(let m=1;m<=40;m++)await run(m);
+  assert.equal((await api(url)).state,'empty');
+  const before=requests.length;
+  await run(15*60);
+  assert.ok(requests.length-before<=2);
+  await run(7*24*60);
+  const archive=await api('/teacher/week?id=ивановии&date=2026-12-21');
+  assert.equal(archive.state,'archive');
+  assert.equal(archive.lessons[0].groups.length,47);
+  assert.equal((await api('/teacher/week?id=ивановии&date=2026-12-14')).state,'no_archive');
 });

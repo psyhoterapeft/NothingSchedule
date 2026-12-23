@@ -114,16 +114,51 @@ function target(){return C.add(C.date(),offset+(mode==='tomorrow'?1:0))}
 async function request(url){const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),10000);try{const r=await fetch(url,{signal:controller.signal,cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return {body:await r.json(),stale:['1','true'].includes((r.headers.get('X-Schedule-Stale')||'').toLowerCase()),fetched:r.headers.get('X-Schedule-Fetched-At')||new Date().toISOString()}}finally{clearTimeout(timeout)}}
 async function loadGroups(){try{const {body}=await request(C.API+'groups');if(!Array.isArray(body.groups)||!body.groups.length)throw Error('Группы');groups=body.groups.filter(g=>g.id&&g.name).map(g=>({...g,id:String(g.id)}));save('groups',groups)}catch{if(!groups.length)status('Нет связи с API. Проверьте интернет и нажмите ↻.')}selectors()}
 function key(id,week,sg){return 'week:'+id+':'+sg+':'+week}
+let info=null,retryTimer;
+function progressText(entry) {
+ if(!entry)return '';
+ const cover=entry.coverage;
+ switch(entry.state){
+  case 'collecting':return 'Собираем расписание · '+cover.available+' из '+cover.expected+' групп';
+  case 'no_archive':return 'Архив за эту неделю отсутствует';
+  case 'archive':return cover.complete?'Архив расписания':'Архив · есть пропуски';
+  case 'empty':return 'За эту неделю пока нет занятий в расписании колледжа';
+  case 'stale':return 'Не все группы удалось обновить';
+  default:return entry.stale?'Данные неполные или устарели · возможны изменения':'';
+ }
+}
 async function load(){
+ clearTimeout(retryTimer);info=null;
  const token=++generation,id=groupId(),sg=useTeacher()?'':sub;
  profileUI();
  partialWeeks=new Set();
  if(!id){rows=[];available=new Set();status(groups.length?'Выберите свою группу':'Нет списка групп');render();return}
- const current=C.monday(C.date()),selected=C.monday(target()),weeks=[...new Set([current,C.add(current,7),selected])];
+ const current=C.monday(C.date()),selected=C.monday(target()),weeks=useTeacher()&&mode==='week'?[selected]:[...new Set([current,C.add(current,7),selected])];
  function cached(){const all=[];partialWeeks=new Set();available=new Set();for(const w of weeks){const entry=read(key(id,w,sg));if(entry){if(entry.stale)partialWeeks.add(w);try{all.push(...C.normalize(entry.body,w));available.add(w)}catch{}}}rows=all.sort((a,b)=>a.date.localeCompare(b.date)||(C.minutes(a.start)<0?9999:C.minutes(a.start))-(C.minutes(b.start)<0?9999:C.minutes(b.start)))}
  cached();render();status('Обновление…');
- const results=await Promise.all(weeks.map(async w=>{try{const r=C.weekReply(await request(C.weekURL(id,w,sg)),id,w);C.normalize(r.body,w);const previous=read(key(id,w,sg));if(!previous||!r.stale||((!C.isTeacher(id)||previous.stale||!previous.body.length)&&Date.parse(r.fetched)>=Date.parse(previous.fetched)&&(!C.isTeacher(id)||r.body.length||!previous.body.length)))save(key(id,w,sg),r);return r.stale?'stale':'ok'}catch{return 'error'}}));
- if(token!==generation)return;cached();results.forEach((v,i)=>{if(v!=='ok')partialWeeks.add(weeks[i])});render();status(useTeacher()&&partialWeeks.has(selected)?'Данные неполные или устарели · возможны изменения':results.every(r=>r==='ok')?'Расписание обновлено · МСК':available.size?'Часть данных из кэша · возможны изменения':'Нет данных · проверьте соединение');
+ const results=await Promise.all(weeks.map(async w=>{
+  try{
+   const r=C.weekReply(await request(C.weekURL(id,w,sg)),id,w);
+   C.normalize(r.body,w);
+   const previous=read(key(id,w,sg));
+   const preserve=C.isTeacher(id)&&previous?.body.length&&(!previous.stale||!r.body.length);
+   if(token===generation&&(!previous||!r.stale||(!preserve&&Date.parse(r.fetched)>=Date.parse(previous.fetched))))save(key(id,w,sg),r);
+   return r;
+  }catch{return null}
+ }));
+ if(token!==generation)return;
+ cached();
+ results.forEach((v,i)=>{if(!v||v.stale)partialWeeks.add(weeks[i])});
+ const entry=results[weeks.indexOf(selected)];
+ if(useTeacher())info=entry;
+ render();
+ const message=progressText(info);
+ if(message)status(message);
+ else if(info?.coverage?.oldest){
+  const at=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'}).format(new Date(info.coverage.oldest));
+  status('Проверено по всем группам · с '+at+' МСК');
+ }else status(results.every(r=>r&&!r.stale)?'Расписание обновлено · МСК':available.size?'Часть данных из кэша · возможны изменения':'Нет данных · проверьте соединение');
+ if(info?.state==='collecting')retryTimer=setTimeout(()=>{if(!document.hidden)load()},60000);
 }
 function element(tag,cls,value){const e=document.createElement(tag);if(cls)e.className=cls;if(value!==undefined)e.textContent=value;return e}
 function paintText(node,value){
@@ -169,10 +204,14 @@ function render(){
  const day=target(),start=mode==='week'?C.monday(day):day,end=mode==='week'?C.add(start,6):day,now=new Date(),state=C.state(rows,now);
  $('date').textContent=mode==='week'?human(start)+' — '+human(end):human(day);
  const monday=C.monday(C.date());
- $('prev').disabled=useTeacher()&&start<=monday;
- $('next').disabled=useTeacher()&&end>=C.add(monday,13);
+ $('week-picker').hidden=!useTeacher()||mode!=='week';
+ const picker=$('jump-date');
+ picker.min=C.add(monday,-364);picker.max=C.add(monday,370);
+ if(document.activeElement!==picker)picker.value=day;
+ $('prev').disabled=useTeacher()&&start<=picker.min;
+ $('next').disabled=useTeacher()&&end>=picker.max;
  const hero=$('hero');hero.replaceChildren();
- if(temporary) $('return-profile').textContent=temporary.name+' · Вернуться к своему расписанию';else $('return-profile').textContent='Вернуться к своему расписанию';hero.hidden=!state.primary;
+ if(temporary) $('return-profile').textContent=temporary.name+' · Вернуться к своему расписанию';else $('return-profile').textContent='Вернуться к своему расписанию';hero.hidden=!state.primary||(useTeacher()&&mode==='week'&&start!==monday);
  hero.classList.toggle('lesson-open',Boolean(state.primary));
  if(state.primary){
   const p=state.primary;
@@ -206,7 +245,7 @@ function render(){
  const time=element('div','time');time.append(element('div','',r.start||'—'),element('div','',r.end||'—'));
  const info=element('div');info.append(lessonTitle('h3',r),element('p','',[r.room?'Каб. '+r.room:'',C.audience(r),r.subgroup?'Подгр. '+r.subgroup:''].filter(Boolean).join(' · ')));if(r.type)info.append(element('p','',r.type));item.append(time,info);list.append(item)
  }
- if(!list.children.length)list.append(element('div','empty',!groupId()?'Выберите группу':useTeacher()&&partialWeeks.has(C.monday(day))?'Не все данные получены':available.has(C.monday(day))?'Нет занятий':'Нет сохранённых данных на эту дату'));
+ if(!list.children.length)list.append(element('div','empty',!groupId()?'Выберите группу':info?.state==='no_archive'?'Эту неделю ещё не сохраняли':info?.state==='empty'?'Проверьте позднее':info?.state==='collecting'?'Список обновится автоматически':useTeacher()&&partialWeeks.has(C.monday(day))?'Не все данные получены':available.has(C.monday(day))?'Нет занятий':'Нет сохранённых данных на эту дату'));
 }
 function countdown(s,n){const total=Math.max(0,Math.ceil((s.target-+n)/60000));return (s.active.length?'До конца ':'До начала ')+(total>=60?Math.floor(total/60)+' ч ':'')+total%60+' мин'}
 $('primary').onchange=()=>{if(!$('primary').value){selectors();return}primary=$('primary').value;browse='';sub=primarySub;save('primary',primary);selectors();load()};
@@ -215,6 +254,12 @@ $('sub').onchange=()=>{sub=$('sub').value;if(browse)browseSub=sub;else{primarySu
 $('theme').value=theme;document.documentElement.dataset.theme=theme;$('theme').onchange=()=>{theme=$('theme').value;save('theme',theme);document.documentElement.dataset.theme=theme;render()};
 $('refresh').onclick=async()=>{if(!groups.length)await loadGroups();await load()};
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.dataset.mode;offset=0;document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('selected',x===b));load()};
+$('jump-date').onchange=()=>{
+ const el=$('jump-date');
+ if(!el.value||!el.validity.valid)return;
+ offset=(Date.parse(el.value)-Date.parse(C.date()))/86400000;
+ load();
+};
 $('prev').onclick=()=>{offset-=mode==='week'?7:1;load()};$('next').onclick=()=>{offset+=mode==='week'?7:1;load()};
 $('copywidget').onclick=async()=>{try{const r=await fetch('./widgets/NothingSchedule.js');if(!r.ok)throw Error();await navigator.clipboard.writeText(await r.text());$('copywidget').textContent='Скопировано'}catch{$('copywidget').textContent='Скачайте JS по ссылке'}};
-selectors();if(!role||(role==='teacher'&&!staff)||(role==='student'&&!primary))showRoles();loadGroups().then(load);setInterval(render,15000);setInterval(()=>{if(!document.hidden)load()},300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+selectors();if(!role||(role==='teacher'&&!staff)||(role==='student'&&!primary))showRoles();loadGroups().then(load);setInterval(render,15000);setInterval(()=>{if(!document.hidden&&info?.state!=='collecting')load()},300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
